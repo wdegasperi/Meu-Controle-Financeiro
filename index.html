@@ -457,7 +457,38 @@ const I_OK=svg('<path d="M20 6 9 17l-5-5"/>'),I_IGN=svg('<path d="M18 6 6 18"/><
  I_PG=[svg('<path d="M17 18l-6-6 6-6"/><path d="M7 6v12"/>'),svg('<path d="M15 18l-6-6 6-6"/>'),svg('<path d="M9 18l6-6-6-6"/>'),svg('<path d="M7 18l6-6-6-6"/><path d="M17 6v12"/>')];
 const IGN_DIAS=60; // por quantos dias os ignorados aparecem na aba "Ignorados"
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const impN=()=>imp.filter(t=>t.status==='pendente').length;
+const impN=()=>impView('pendente').length;
+/* ---- Compras parceladas do cartão: parcelas da mesma compra viram uma linha só ---- */
+const IMP_TOL=0.02; // diferença aceita no valor da parcela (arredondamento da loja)
+const impParc=t=>t.conta_tipo==='CREDIT'&&t.movimento==='saida'&&+t.total_parcelas>=2&&+t.parcela>=1;
+/* nome sem o "5/6" (ou "parcela 5/6") do final */
+const impBase=s=>String(s||'').replace(/\s*[-–]?\s*(?:parc(?:ela)?\.?\s*)?\d{1,2}\s*\/\s*\d{1,2}\s*$/i,'').trim();
+const impPerto=(a,b,d)=>!!a&&!!b&&Math.abs(new Date(a)-new Date(b))<=(d||3)*864e5;
+/* data da compra (1ª parcela): data_compra da Pluggy; sem ela, a data que veio do banco */
+const impOrig=t=>t.data_compra||t.data;
+function impMesmaCompra(a,b){if(norm(impBase(a.descricao))!==norm(impBase(b.descricao))||+a.total_parcelas!==+b.total_parcelas||+a.parcela===+b.parcela||Math.abs(a.valor-b.valor)>IMP_TOL)return false;
+ /* sem data_compra, a data do banco pode ser a da compra ou a da própria parcela: testa as duas */
+ const org=t=>t.data_compra?[t.data_compra]:[t.data,addMD(t.data,1-t.parcela)];
+ return org(a).some(x=>org(b).some(y=>impPerto(x,y)))}
+let impGrp={},impVw={};
+/* lista da aba já com as parcelas agrupadas; impGrp guarda os ids de cada grupo */
+function impView(st){const L=imp.filter(t=>t.status===st),out=[],usado=new Set();L.forEach(t=>{delete impGrp[t.id];delete impVw[t.id]});
+ for(const t of L){if(usado.has(t.id))continue;usado.add(t.id);
+  if(!impParc(t)){out.push(t);impVw[t.id]=t;continue}
+  const G=[t];for(const u of L)if(!usado.has(u.id)&&impParc(u)&&!G.some(g=>+g.parcela===+u.parcela)&&impMesmaCompra(t,u)){G.push(u);usado.add(u.id)}
+  G.sort((a,b)=>a.parcela-b.parcela);
+  /* data da compra do grupo: a que a Pluggy mandou; sem ela, deduz pela data de duas parcelas */
+  const dc=G.find(g=>g.data_compra),dc2=dc?dc.data_compra:G.length>1&&!impPerto(G[0].data,G[1].data)?addMD(G[0].data,1-G[0].parcela):null;
+  const r=Object.assign({},G[0],{grpP:G.map(g=>+g.parcela),data_compra:dc2});
+  impGrp[r.id]=G.map(g=>g.id);impVw[r.id]=r;out.push(r)}
+ return out}
+const impIds=id=>impGrp[id]||[id];
+/* parcelas desta compra que já existem nos lançamentos (para não lançar de novo) */
+function impParcSis(t){const n=+t.total_parcelas,b=norm(impBase(t.descricao)),o=impOrig(t),ps=new Set();let gid='';
+ for(const kk in extras)for(const i of extras[kk]){if(i.tipo==='r'||!i.cartao||Math.abs(i.valor-t.valor)>IMP_TOL||norm(impBase(i.nome))!==b)continue;
+  const m=String(i.nome).match(/(\d{1,2})\s*\/\s*(\d{1,2})\s*$/),p=i.parc&&i.parc.n===n?i.parc.p:m&&+m[2]===n?+m[1]:0;
+  if(!p||!(impPerto(i.data,o,5)||impPerto(i.data,addMD(o,p-1),5)))continue;ps.add(p);if(i.gid&&!gid)gid=i.gid}
+ return {ps,gid}}
 const impAPI={
  /* pendentes: todos | ignorados: só os ignorados nos últimos IGN_DIAS dias (os mais antigos continuam no banco) */
  listar:async()=>{const corte=new Date(Date.now()-IGN_DIAS*864e5).toISOString(),[p,i]=await Promise.all([
@@ -474,6 +505,8 @@ const impAPI={
 async function impLoad(){try{const [a,b]=await Promise.all([impAPI.listar(),impAPI.conexoes()]);imp=a||[];impCx=b||[];impErr=''}catch(e){impErr=e.message}}
 /* sugestão do tipo de lançamento a partir da transação do banco */
 function impSug(t){const tx=(t.descricao+' '+(t.comercio||'')).toLowerCase(),card=t.conta_tipo==='CREDIT',sai=t.movimento==='saida';
+ if(card&&sai&&impParc(t)){const ex=impParcSis(t).ps,ps=t.grpP||[+t.parcela];
+  return ps.every(p=>ex.has(p))?{tp:'ign',why:'parcela de compra já lançada'}:{tp:'c'}}
  if(card)return sai?{tp:'c'}:{tp:'ign',why:'pagamento ou estorno do cartão'};
  if(sai){if(/fatura/.test(tx))return {tp:'pf'};if(/caixinha|rdb|aplica/.test(tx))return {tp:'xg'};return {tp:'d'}}
  if(/caixinha|rdb|resgate/.test(tx))return {tp:'xr'};
@@ -496,7 +529,8 @@ const impDia=d=>+d.slice(8,10)>=20?'d20':'d5';
 /* cartão: usa a data como veio do banco (para parcelas, a Pluggy já manda a data da própria parcela) */
 function impDataCartao(t){return t.data}
 function quando(iso){const h=(Date.now()-new Date(iso))/36e5;if(h<1)return 'há poucos minutos';if(h<24)return 'há '+Math.floor(h)+' h';const d=new Date(iso);return 'em '+pad(d.getDate())+'/'+pad(d.getMonth()+1)+' às '+pad(d.getHours())+':'+pad(d.getMinutes())}
-function impRow(t){const s=impSug(t),card=t.conta_tipo==='CREDIT',ent=t.movimento==='entrada',pf=s.tp==='pf',sal=s.tp==='sal',dup=pf||sal?null:impDup(t),id=esc(t.id),
+function impRow(t){const s=impSug(t),card=t.conta_tipo==='CREDIT',ent=t.movimento==='entrada',pf=s.tp==='pf',sal=s.tp==='sal',pc=impParc(t),dup=pf||sal||pc?null:impDup(t),id=esc(t.id),
+ pN=+t.total_parcelas,pPs=t.grpP||[+t.parcela],pTot=Math.round(t.valor*pN*100)/100,
  vis=s.tp==='xg'||s.tp==='xr'?['cxr',SAFE]:card||pf?['cc',CARD]:ent?['rec',ARU18]:['dsp',ARD18],base=s.tp==='ign'?(card?'c':ent?'r':'d'):s.tp,
  salAt=sal?(()=>{try{return mes(s.key)[s.campo]}catch(e){return 0}})():0,
  LB={c:'Lançar como cartão',d:'Lançar como despesa',r:'Lançar como receita',xg:'Lançar como caixinha (guardar)',xr:'Lançar como caixinha (resgatar)',pf:'Registrar pagamento da fatura',sal:sal?'Atualizar '+impSalNome(s.campo):''},fk=pf?impFatKey(t.data):'',
@@ -508,9 +542,9 @@ function impRow(t){const s=impSug(t),card=t.conta_tipo==='CREDIT',ent=t.moviment
  /* arrastar: para a direita = botão da esquerda; para a esquerda = botão da direita */
  sw=impAba!=='pendente'?[['pen','Voltar para pendentes'],['pen','Voltar para pendentes']]
   :[['lan',LB[base]],['ign','Ignorar']];
- return `<div class="isw" data-id="${id}" data-r="${sw[0][0]}" data-l="${sw[1][0]}"><div class="ibg r ${sw[0][0]}">${sw[0][1]} →</div><div class="ibg l ${sw[1][0]}">← ${sw[1][1]}</div><div class="row ${vis[0]} ir ifg"><input type="checkbox" class="isel" aria-label="Selecionar" ${impSel.has(t.id)?'checked':''} onchange="impTog('${id}',this.checked)"><div class="ic">${vis[1]}</div><div class="n"><div>${esc(t.descricao)}</div><small>${card?'Cartão':'Conta'} · ${fmtD(t.data)}${t.parcela&&t.total_parcelas?' · parcela '+t.parcela+'/'+t.total_parcelas:''}</small>${tags}</div><b class="${ent?'in':'dn'}">${ent?'+':'−'} ${R(+t.valor)}</b><div class="iact">${act}</div></div></div>`}
+ return `<div class="isw" data-id="${id}" data-r="${sw[0][0]}" data-l="${sw[1][0]}"><div class="ibg r ${sw[0][0]}">${sw[0][1]} →</div><div class="ibg l ${sw[1][0]}">← ${sw[1][1]}</div><div class="row ${vis[0]} ir ifg"><input type="checkbox" class="isel" aria-label="Selecionar" ${impSel.has(t.id)?'checked':''} onchange="impTog('${id}',this.checked)"><div class="ic">${vis[1]}</div><div class="n"><div>${esc(pc?impBase(t.descricao):t.descricao)}</div><small>${pc?`Cartão · compra ${fmtD(impOrig(t))} · ${pN}x de ${R(+t.valor)} · ${pPs.length>1?'parcelas':'parcela'} ${pPs.map(p=>p+'/'+pN).join(', ')}`:`${card?'Cartão':'Conta'} · ${fmtD(t.data)}${t.parcela&&t.total_parcelas?' · parcela '+t.parcela+'/'+t.total_parcelas:''}`}</small>${tags}</div><b class="${ent?'in':'dn'}">${ent?'+':'−'} ${R(pc?pTot:+t.valor)}</b><div class="iact">${act}</div></div></div>`}
 function impDraw(soAberto){if(soAberto&&!$('impx'))return;const sh=document.querySelector('#impx .sheet'),top=sh?sh.scrollTop:0;
- const L=imp.filter(t=>t.status===impAba);const ni=imp.filter(t=>t.status==='ignorado').length,ult=impCx.map(c=>c.ultima_sinc).filter(Boolean).sort().pop();
+ const L=imp.filter(t=>t.status===impAba);const ni=impView('ignorado').length,ult=impCx.map(c=>c.ultima_sinc).filter(Boolean).sort().pop();
  const con=impCx.length?`<div class="sum" style="border:0;margin:0;padding:0;align-items:center;gap:10px"><span>Conectado: <b>${esc(impCx.map(c=>c.conector||'Open Finance').join(', '))}</b><small class="sub2">${ult?'Atualizado '+quando(ult):'Ainda não atualizado'}</small></span><button class="sbt" onclick="impSync()" ${impBusy?'disabled':''}>${impBusy?'Atualizando…':'Atualizar'}</button></div>`
   :`<div class="hint" style="margin:0 0 4px">Conecte sua conta pelo MeuPluggy (Open Finance) para trazer as transações automaticamente.</div><button class="pri" onclick="impConectar()">Conectar conta</button>`;
  $('m1').innerHTML=`<div class="ov" id="impx" onclick="if(event.target===this)$('m1').innerHTML=''"><div class="sheet sheet-lg"><h3>A validar <button class="ib" onclick="$('m1').innerHTML=''" aria-label="Fechar">✕</button></h3>
@@ -523,7 +557,7 @@ function impDraw(soAberto){if(soAberto&&!$('impx'))return;const sh=document.quer
  <div id="impL"></div></div></div>`;
  impList();const nsh=document.querySelector('#impx .sheet');if(nsh)nsh.scrollTop=top}
 /* filtro da pesquisa (descrição, comércio, pagador, data, valor, parcela) */
-function impFil(){const L=imp.filter(t=>t.status===impAba),q=norm(impQ.trim());if(!q)return L;
+function impFil(){const L=impView(impAba),q=norm(impQ.trim());if(!q)return L;
  return L.filter(t=>norm([t.descricao,t.comercio,t.pagador,fmtD(t.data),fm(+t.valor),t.parcela&&t.total_parcelas?t.parcela+'/'+t.total_parcelas:''].join(' ')).includes(q))}
 const pgBtns=(pg,np,fn)=>[[1,'Primeira página',pg<=1],[pg-1,'Página anterior',pg<=1],[pg+1,'Próxima página',pg>=np],[np,'Última página',pg>=np]]
  .map(([n,t,d],i)=>`<button onclick="${fn}(${n})" ${d?'disabled':''} aria-label="${t}" title="${t}">${I_PG[i]}</button>`).join(''),
@@ -560,20 +594,26 @@ function impBar(){const b=$('imp_lote'),a=$('imp_all');if(!b)return;const n=impS
  b.textContent=(impAba==='pendente'?'Ignorar selecionados':'Voltar para pendentes')+(n?' ('+n+')':'');b.disabled=!n;if(a){a.checked=n>0&&n===tot;a.indeterminate=n>0&&n<tot}}
 function impTog(id,on){on?impSel.add(id):impSel.delete(id);impBar()}
 function impTodos(on){impSel.clear();if(on)impFil().forEach(t=>impSel.add(t.id));document.querySelectorAll('#impx .isel').forEach(c=>c.checked=on);impBar()}
-function impLote(){const ids=[...impSel],st=impAba==='pendente'?'ignorado':'pendente';if(!ids.length)return;
- imp.forEach(t=>{if(impSel.has(t.id))t.status=st});impSel.clear();impDraw(true);render();
+function impLote(){const ids=[...impSel].flatMap(impIds),st=impAba==='pendente'?'ignorado':'pendente';if(!ids.length)return;
+ imp.forEach(t=>{if(ids.includes(t.id))t.status=st});impSel.clear();impDraw(true);render();
  toast(ids.length+(ids.length>1?' transações ':' transação ')+(st==='ignorado'?'ignorada'+(ids.length>1?'s':''):'de volta para pendentes'));
  q=q.then(()=>impAPI.decidirVarios(ids,st)).catch(e=>toast('Erro ao salvar a validação: '+e.message))}
 function openImp(){impMsg='';impDraw();const ult=impCx.map(c=>c.ultima_sinc).filter(Boolean).sort().pop();if(impCx.length&&!impBusy&&(!ult||Date.now()-new Date(ult)>6*36e5))impSync(true)}
-function impDec(id,st,lid){const t=imp.find(x=>x.id===id);if(t)t.status=st;impDraw(true);render();
- q=q.then(()=>impAPI.decidir(id,st,lid)).catch(e=>toast('Erro ao salvar a validação: '+e.message))}
-function impLancar(id){const t=imp.find(x=>x.id===id);if(!t)return;const s=impSug(t),card=t.conta_tipo==='CREDIT',ent=t.movimento==='entrada',tp=s.tp==='ign'?(card?'c':ent?'r':'d'):s.tp,
+function impDec(id,st,lid){const ids=impIds(id);imp.forEach(t=>{if(ids.includes(t.id))t.status=st});impDraw(true);render();
+ q=q.then(()=>Promise.all(ids.map(i=>impAPI.decidir(i,st,lid)))).catch(e=>toast('Erro ao salvar a validação: '+e.message))}
+function impLancar(id){const t=impVw[id]||imp.find(x=>x.id===id);if(!t)return;const s=impSug(t),card=t.conta_tipo==='CREDIT',ent=t.movimento==='entrada',tp=s.tp==='ign'?(card?'c':ent?'r':'d'):s.tp,
  nome=String(t.descricao||'').replace(/[<>"'`]/g,'').trim().slice(0,80)+(t.parcela&&t.total_parcelas?' '+t.parcela+'/'+t.total_parcelas:'');
  if(tp==='pf')return openPagFat(id);
  if(tp==='sal')return impSalAtualizar(id);
  if(tp==='xg'||tp==='xr'){openCxMov(tp==='xg'?'g':'r');ctxC.imp=id;$('x_v').value=fm(t.valor);$('x_d').value=t.data;$('x_n').value=nome;$('x_dia').value=impDia(t.data);return}
+ if(tp==='c'&&impParc(t))return impLancarParc(t,id);
  const data=tp==='c'?impDataCartao(t):t.data;
  openItem('mes',0,tp==='c'?'d5':impDia(data),{valor:+t.valor,cartao:tp==='c',data,tipo:tp==='r'?'r':undefined});ctx.imp=id;$('i_n').value=nome;upd()}
+/* compra parcelada: abre já com valor total, parcelado em Nx e data da compra; pula as parcelas que já existem */
+function impLancarParc(t,id){const n=+t.total_parcelas,o=impOrig(t),{ps,gid}=impParcSis(t),tot=Math.round(t.valor*n*100)/100,ex=[...ps].sort((a,b)=>a-b);
+ openItem('mes',0,'d5',{valor:tot,cartao:true,data:o});ctx.imp=id;ctx.pular=ps;ctx.pularN=n;ctx.pularGid=gid;
+ $('i_n').value=impBase(String(t.descricao||'').replace(/[<>"'`]/g,'')).slice(0,80);$('i_p').checked=true;$('i_pn').value=n;
+ $('w_p').insertAdjacentHTML('afterend',`<div class="hint">Compra parcelada: ${n}x de ${R(+t.valor)} (total aproximado, confira com a fatura).${ex.length?` Já existem no sistema: ${ex.map(p=>p+'/'+n).join(', ')}. Essas não serão lançadas de novo.`:''}</div>`);upd()}
 /* pagamento da fatura: não cria lançamento, só registra a data real em que a fatura foi paga */
 const impFatKey=d=>+d.slice(8,10)>=cfg.cartao.fech?d.slice(0,7):addM(d.slice(0,7),-1);
 const fatTot=key=>mes(key).itens.filter(i=>i.cartao&&i.tipo!=='r').reduce((a,i)=>a+i.valor,0);
@@ -691,11 +731,12 @@ function saveItem(){const n=$('i_n').value.trim(),v=pn($('i_v')),dt=$('i_dt').va
  const TP=$('i_t').value,o={nome:n,valor:v,cartao:TP==='r'?false:$('i_c').checked,dia:$('i_d').value,tipo:TP==='r'?'r':undefined},it=ctx.it;
  if(ctx.fx){o.dv=Math.min(31,Math.max(1,+dt));if(ctx.id)Object.assign(it,o);else ctx.list.push({id:++uid,...o});if(ctx.mode==='mes')dirty.snaps.add(k)}
  else{o.data=dt;
-  if(!ctx.id){const p=$('i_p'),N=p&&p.checked&&TP!=='r'?Math.max(2,Math.min(48,+$('i_pn').value||2)):1,base=billKey(dt,o.cartao);
+  if(!ctx.id){const p=$('i_p'),N=p&&p.checked&&TP!=='r'?Math.max(2,Math.min(48,+$('i_pn').value||2)):1,base=billKey(dt,o.cartao),
+    sk=N>1&&ctx.pular&&ctx.pularN===N?ctx.pular:new Set(); // parcelas que já existem (importação)
    if(N===1)put(base,{id:++uid,...o});
-   else{const c=Math.round(v*100),b=Math.floor(c/N),gid='g'+(++uid);
-    for(let i=0;i<N;i++)put(addM(base,i),{id:++uid,...o,valor:(i?b:c-b*(N-1))/100,data:addMD(dt,i),parc:{p:i+1,n:N},gid})}
-   toast('Lançado em '+lbl(base))}
+   else{const c=Math.round(v*100),b=Math.floor(c/N),gid=sk.size&&ctx.pularGid||'g'+(++uid);
+    for(let i=0;i<N;i++)if(!sk.has(i+1))put(addM(base,i),{id:++uid,...o,valor:(i?b:c-b*(N-1))/100,data:addMD(dt,i),parc:{p:i+1,n:N},gid})}
+   toast(!sk.size?'Lançado em '+lbl(base):N>sk.size?'Lançadas '+(N-sk.size)+' de '+N+' parcelas ('+sk.size+' já existiam)':'Todas as parcelas já estavam lançadas')}
   else{const sc=it.parc?getScope():'one',ap=it.parc?it.parc.p:0,ch=dt!==it.data||o.cartao!==it.cartao,bk=ch?billKey(dt,o.cartao):ctx.key;
    let T=[{key:ctx.key,it}];
    if(it.parc&&sc!=='one'){T=[];for(const kk in extras)extras[kk].forEach(x=>{if(x.gid===it.gid&&(sc==='all'||x.parc.p>=ap))T.push({key:kk,it:x})})}
