@@ -273,7 +273,7 @@ function feriados(y){const p=pascoa(y);p.setDate(p.getDate()-2);const s=new Set(
 function quintoUtil(key){const[y,m]=key.split('-').map(Number),fer=feriados(y);let n=0,d=0;while(n<5){d++;const w=new Date(y,m-1,d).getDay();if(w!==0&&w!==6&&!fer.has(pad(m)+'-'+pad(d)))n++}return key+'-'+pad(d)}
 function passou(key,f){const p5=today>=quintoUtil(key),p20=today>=key+'-20';return f==='d5'?p5:f==='d20'?p20:(p5&&p20)}
 function mkSnap(){return {adiant:adOf(cfg),liq:cfg.base-adOf(cfg)-cfg.outros,fixos:cfg.fixos.map(f=>({...f,fixo:true}))}}
-function saldo(key){const m=mes(key),t=(i,r)=>m.itens.filter(x=>!x.xf&&(x.tipo==='r')===r).reduce((a,x)=>a+x.valor,0);return m.liq+m.adiant+t(0,true)-t(0,false)-cxNet(key)}
+function saldo(key){const m=mes(key),t=(i,r)=>m.itens.filter(x=>!x.xf&&!x.sal&&(x.tipo==='r')===r).reduce((a,x)=>a+x.valor,0);return m.liq+m.adiant+t(0,true)-t(0,false)-cxNet(key)}
 function carryItem(key){const pk=addM(key,-1);if(pk<INICIO)return [];if(today<key+'-01')return [];
  const L=Math.round(saldo(pk)*100)/100;return L>0?[{id:'c'+pk,nome:'Sobra de '+MN[+pk.slice(5)-1],valor:L,cartao:false,dia:'d5',data:dateOf(key,1),tipo:'r',auto:true}]:[]}
 function markS(key){if(typeof dirty!=='undefined')dirty.snaps.add(key)}
@@ -283,7 +283,7 @@ function mes(key){if(key<INICIO){const A0=snaps[key]&&snaps[key].adj;return{adia
  const sn=live?mkSnap():sg,A=sg&&sg.adj;
  const L0=A?A.liq:sn.liq,AD0=A?A.adiant:sn.adiant,
  it0=[...sn.fixos.map(f=>({...f,data:f.cartao&&f.dv>=cfg.cartao.fech?dateOf(addM(key,-1),f.dv):dateOf(key,f.dv)})),...(extras[key]||[]),...carryItem(key)],
- r5=L0+it0.filter(i=>i.tipo==='r'&&i.dia==='d5').reduce((a,i)=>a+i.valor,0)-it0.filter(i=>i.tipo!=='r'&&i.dia==='d5').reduce((a,i)=>a+i.valor,0)-cxNet(key,'d5'),
+ r5=L0+it0.filter(i=>i.tipo==='r'&&!i.sal&&i.dia==='d5').reduce((a,i)=>a+i.valor,0)-it0.filter(i=>i.tipo!=='r'&&i.dia==='d5').reduce((a,i)=>a+i.valor,0)-cxNet(key,'d5'),
  xv=Math.round(r5*100)/100,
  xf=(today>=key+'-20'&&xv>0)?[{id:'x'+key,nome:'Sobra do 5º dia útil',valor:xv,cartao:false,dia:'d20',data:dateOf(key,20),tipo:'r',auto:true,xf:true}]:[];
  return {adiant:AD0,liq:L0,adj:!!A,live,snap:sn,itens:[...it0,...xf]}}
@@ -293,11 +293,11 @@ function row(i,mode){const dt=mode==='cfg'?'dia '+i.dv:fmtD(i.data),rc=i.tipo===
 <div class="n"><div>${i.nome}${i.parc?` <span class="pc">${i.parc.p}/${i.parc.n}</span>`:''}</div><small class="${tc}">${tl} · ${dt}</small></div>${mode==='mes'?`<span class="tcol ${tc}">${tl}</span><span class="dcol">${dt}</span>`:''}<b class="${rc?'in':'dn'}">${rc?'+':'−'} ${R(i.valor)}</b></div>`}
 function render(){M=hide;try{draw()}finally{M=false}}
 function draw(){const m=mes(k),[y,mo]=k.split('-').map(Number);
- const sum=d=>m.itens.filter(i=>i.tipo!=='r'&&(!d||i.dia===d)&&vis(i)).reduce((a,i)=>a+i.valor,0),inc=d=>m.itens.filter(i=>i.tipo==='r'&&(!d||i.dia===d)&&(d==='d20'||!i.xf)&&vis(i)).reduce((a,i)=>a+i.valor,0),
+ const sum=d=>m.itens.filter(i=>i.tipo!=='r'&&(!d||i.dia===d)&&vis(i)).reduce((a,i)=>a+i.valor,0),inc=(d,ws)=>m.itens.filter(i=>i.tipo==='r'&&(!d||i.dia===d)&&(d==='d20'||!i.xf)&&(ws||!i.sal)&&vis(i)).reduce((a,i)=>a+i.valor,0),
   cxN=d=>cx.filter(x=>x.tipo!=='i'&&cxMonth(x.data)===k&&(!d||d==='all'||x.dia===d)&&vis(x)).reduce((a,x)=>a+(x.tipo==='g'?x.valor:-x.valor),0);
  const d5p=today>=quintoUtil(k),d20p=today>=k+'-20',sfx=lm?' até hoje':'';
  const pas=lm||passou(k,flt),base=(flt!=='d20'&&(!lm||d5p)?m.liq:0)+(flt!=='d5'&&(!lm||d20p)?m.adiant:0),ext=flt==='all'?inc():inc(flt),cxm=cxN(flt),au=m.itens.filter(i=>i.auto&&!i.xf&&(flt==='all'||i.dia===flt)&&vis(i)).reduce((a,i)=>a+i.valor,0),dd=m.itens.filter(i=>i.tipo!=='r'&&(flt==='all'||i.dia===flt)&&vis(i)),fat=dd.filter(i=>i.cartao).reduce((a,i)=>a+i.valor,0),avu=dd.filter(i=>!i.cartao).reduce((a,i)=>a+i.valor,0),xfv=m.itens.filter(i=>i.xf&&flt==='d20'&&vis(i)).reduce((a,i)=>a+i.valor,0),sbr=flt==='d5'&&passou(k,'d20'),rec=base+ext-cxm,gas=flt==='all'?sum():sum(flt),
-  recG=(flt!=='d20'?m.liq:0)+(flt!=='d5'?m.adiant:0)+m.itens.filter(i=>i.tipo==='r'&&(flt==='all'||i.dia===flt)&&(flt==='d20'||!i.xf)).reduce((a,i)=>a+i.valor,0)-cxNet(k,flt),
+  recG=(flt!=='d20'?m.liq:0)+(flt!=='d5'?m.adiant:0)+m.itens.filter(i=>i.tipo==='r'&&(flt==='all'||i.dia===flt)&&(flt==='d20'||!i.xf)&&!i.sal).reduce((a,i)=>a+i.valor,0)-cxNet(k,flt),
   lim=recG-gas,pct=recG>0?Math.min(100,gas/recG*100):(lm?(gas>0?100:0):100);
  const I=inv(k),fc=I.st==='fechada'||I.st==='paga'||I.st==='vencida',nd=Math.round((new Date(I.due)-new Date(today))/864e5);
  const LV=lim,LP=pct,
@@ -313,12 +313,12 @@ function draw(){const m=mes(k),[y,mo]=k.split('-').map(Number);
    return `<button class="gh" onclick="togG('${g}')" aria-expanded="${o}"><span class="chev${o?' o':''}">›</span><span class="gi k-${g}">${ic}</span><span class="gl">${l}<small>(${its.length})</small></span><span class="${g==='c'?'pu':g==='x'?'bl':g==='r'?'in':'dn'}">${g==='r'?'+':g==='x'&&v<0?'+':'−'} ${R(Math.abs(v))}</span></button>${o?its.map(i=>i.cxm?cxRow(i):row(i,'mes')).join(''):''}`}).join('');
   return `<div class="sec"><div class="sh"><b>${t}</b><span class="adj" onclick="openAdj()">${sub}${m.adj?' · ajustado':''} ✎</span></div>
  ${gs?'<div class="colh"><span></span><span>Lançamento</span><span>Tipo</span><span>Data</span><span class="r">Valor</span></div>'+gs:'<div class="row emp" style="cursor:default;color:var(--mut)">'+(qry.trim()?'Nenhum lançamento encontrado':'Nada lançado')+'</div>'}
- <div class="tots"><div class="tot"><span><span class="dn">${ARD}</span>Saídas</span><span class="dn">− ${R(sum(dd))}</span></div>${inc(dd)?`<div class="tot"><span><span class="in">${ARU}</span>Entradas</span><span class="in">+ ${R(inc(dd))}</span></div>`:''}${all.some(i=>i.cxm)?`<div class="tot"><span><span class="bl">${SAFE}</span>Caixinha</span><span class="bl">${cxN(d)>=0?'− ':'+ '}${R(Math.abs(cxN(d)))}</span></div>`:''}</div></div>`};
+ <div class="tots"><div class="tot"><span><span class="dn">${ARD}</span>Saídas</span><span class="dn">− ${R(sum(dd))}</span></div>${inc(dd,1)?`<div class="tot"><span><span class="in">${ARU}</span>Entradas</span><span class="in">+ ${R(inc(dd,1))}</span></div>`:''}${all.some(i=>i.cxm)?`<div class="tot"><span><span class="bl">${SAFE}</span>Caixinha</span><span class="bl">${cxN(d)>=0?'− ':'+ '}${R(Math.abs(cxN(d)))}</span></div>`:''}</div></div>`};
  const body=flt==='d5'?sec('d5','5º dia útil','Salário '+R(m.liq)):flt==='d20'?sec('d20','Dia 20','Adiantamento '+R(m.adiant)):sec('all','Total geral','Salário + adiantamento '+R(m.liq+m.adiant));
  $('app').innerHTML=`<div class="top"><div class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="36" height="36"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16a883"/><stop offset="1" stop-color="#0a5c48"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/><circle cx="256" cy="256" r="150" fill="#fff"/><circle cx="256" cy="256" r="118" fill="none" stroke="#8fe3c6" stroke-width="10"/><path d="M190 262L240 312L330 206" fill="none" stroke="#0f8b6d" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Meu Controle<br><b>Financeiro</b></span></div><div><button class="ib" onclick="toggleHide()" aria-label="Ocultar valores" title="Ocultar valores">${hide?EYE_OFF:EYE}</button> <button class="ib" onclick="toggleTheme()" aria-label="Tema" title="Tema">◐</button> <button class="ib sb" onclick="openImp()" aria-label="A validar" title="A validar">${INBOX}${impN()?'<span class="csel">'+impN()+'</span>':''}</button> <button class="ib" onclick="openCfg()" aria-label="Configurações gerais" title="Configurações gerais">⚙</button></div></div>
  <div class="nav"><button onclick="shift(-1)" ${k<='2026-01'?'disabled style="opacity:.3"':''}>‹</button><div onclick="openMonths()" style="cursor:pointer" aria-label="Escolher mês"><strong>${MN[mo-1]} ${y}</strong><span class="badge ${I.st}">${LB}</span></div><button onclick="shift(1)">›</button></div>
  <div class="chips">${[['d5','5º dia útil'],['d20','Dia 20'],['all','Total geral']].map(([v,l])=>`<button class="${flt===v?'on':''}" onclick="flt='${v}';render()">${l}</button>`).join('')}</div>
- <div class="kpis"><div class="kpi rc dsk" onclick="togPop(event)"><small><span class="ar dn">${ARD}</span>Despesas ⓘ</small><b class="dn">${R(gas)}</b><div class="pop l" onclick="event.stopPropagation()">${flt==='d20'?'':`<div class="pr"><span>Fatura${sfx}</span><span class="pu">− ${R(fat)}</span></div>`}<div class="pr"><span>Despesas${sfx}</span><span class="dn">− ${R(avu)}</span></div><div class="pr tt"><span>Total</span><span class="dn">− ${R(gas)}</span></div></div></div><div class="kpi rc rck" onclick="togPop(event)"><small><span class="ar in">${ARU}</span>Receitas ⓘ</small><b class="in">${R(rec)}</b><div class="pop" onclick="event.stopPropagation()"><div class="pr"><span>Salário${sfx}</span><span>${R(base)}</span></div><div class="pr"><span>Receitas${sfx}</span><span class="in">+ ${R(ext-au-xfv)}</span></div>${au?`<div class="pr"><span>Sobra do mês anterior</span><span class="in">+ ${R(au)}</span></div>`:''}${xfv?`<div class="pr"><span>Sobra do 5º dia útil</span><span class="in">+ ${R(xfv)}</span></div>`:''}${cxm?`<div class="pr"><span>Caixinha</span><span class="bl">${cxm>0?'−':'+'} ${R(Math.abs(cxm))}</span></div>`:''}<div class="pr tt"><span>Total</span><span>${R(rec)}</span></div></div></div><div class="kpi cxk2" onclick="openCx()"><small><span class="ar bl">${SAFE14}</span>Caixinha</small><b>${R(cxTotal('9999-12'))}</b></div>
+ <div class="kpis"><div class="kpi rc dsk" onclick="togPop(event)"><small><span class="ar dn">${ARD}</span>Despesas ⓘ</small><b class="dn">${R(gas)}</b><div class="pop l" onclick="event.stopPropagation()">${flt==='d20'?'':`<div class="pr"><span>Fatura${sfx}</span><span class="pu">− ${R(fat)}</span></div>`}<div class="pr"><span>Despesas${sfx}</span><span class="dn">− ${R(avu)}</span></div><div class="pr tt"><span>Total</span><span class="dn">− ${R(gas)}</span></div></div></div><div class="kpi rc rck" onclick="togPop(event)"><small><span class="ar in">${ARU}</span>Receitas ⓘ</small><b class="in">${R(rec)}</b><div class="pop" onclick="event.stopPropagation()"><div class="pr"><span>${flt==='d20'?'Adiantamento':'Salário'}${sfx}</span><span>${R(base)}</span></div><div class="pr"><span>Receitas${sfx}</span><span class="in">+ ${R(ext-au-xfv)}</span></div>${au?`<div class="pr"><span>Sobra do mês anterior</span><span class="in">+ ${R(au)}</span></div>`:''}${xfv?`<div class="pr"><span>Sobra do 5º dia útil</span><span class="in">+ ${R(xfv)}</span></div>`:''}${cxm?`<div class="pr"><span>Caixinha</span><span class="bl">${cxm>0?'−':'+'} ${R(Math.abs(cxm))}</span></div>`:''}<div class="pr tt"><span>Total</span><span>${R(rec)}</span></div></div></div><div class="kpi cxk2" onclick="openCx()"><small><span class="ar bl">${SAFE14}</span>Caixinha</small><b>${R(cxTotal('9999-12'))}</b></div>
  <div class="kpi lim ${LV<0?'neg':''}"><div class="lm"><button class="${lm?'':'on'}" onclick="setLm(0,event)">Geral</button><button class="${lm?'on':''}" onclick="setLm(1,event)">Proporcional</button></div><small>${LL}</small><b>${R(Math.abs(LV))}</b><div class="bar"><i style="width:${LP}%"></i></div></div></div>
  ${TB}${body}
  <div class="leg"><div class="lg"><span>${CARD} Cartão</span><span><span class="dn li">${ARD}</span> Pix/Débito</span><span><span class="in li">${ARU}</span> Receita</span><span><span class="bl li">${SAFE14}</span> Caixinha</span></div></div>`;
@@ -516,7 +516,6 @@ function impSug(t){const tx=(t.descricao+' '+(t.comercio||'')).toLowerCase(),car
  if(card)return sai?{tp:'c'}:{tp:'ign',why:'pagamento ou estorno do cartão'};
  if(sai){if(/fatura/.test(tx))return {tp:'pf'};if(/caixinha|rdb|aplica/.test(tx))return {tp:'xg'};return {tp:'d'}}
  if(/caixinha|rdb|resgate/.test(tx))return {tp:'xr'};
- const nm=norm(cfg.nomeSalario||'').trim();if(nm&&norm(tx+' '+(t.pagador||'')).includes(nm))return {tp:'sal',...impSalAlvo(t.data)};
  const ad=adOf(cfg),lq=cfg.base-ad-cfg.outros;if([lq,ad].some(v=>v>0&&Math.abs(v-t.valor)<1))return {tp:'ign',why:'parece ser o salário, que já está no modelo mensal'};
  return {tp:'r'}}
 /* procura lançamento já existente com o mesmo valor em data próxima (ou fixo do mesmo mês) */
@@ -525,22 +524,21 @@ function impDup(t){const d0=new Date(t.data),perto=d=>d&&Math.abs(new Date(d)-d0
  for(const x of cx)if(x.tipo!=='i'&&ig(x.valor)&&perto(x.data))return {nome:x.nome||'Caixinha',data:x.data};
  const key=t.data.slice(0,7),sn=snaps[key]||{fixos:cfg.fixos};for(const f of sn.fixos||[])if(ig(f.valor))return {nome:f.nome,data:dateOf(key,f.dv)};return null}
 /* salário x adiantamento: o que estiver mais perto da data (5º dia útil do mês, dia 20 do mês ou 5º dia útil do mês seguinte) */
-function impSalAlvo(d){const K=d.slice(0,7),N=addM(K,1),ms=x=>new Date(x+'T12:00').getTime(),t0=ms(d);
- return [['liq',K,quintoUtil(K)],['adiant',K,K+'-20'],['liq',N,quintoUtil(N)]].map(([campo,key,dt])=>({campo,key,dist:Math.abs(ms(dt)-t0)})).sort((a,b)=>a.dist-b.dist)[0]}
-const impSalNome=c=>c==='liq'?'salário':'adiantamento';
-function impSalAtualizar(id){const t=imp.find(x=>x.id===id);if(!t)return;const s=impSug(t);if(s.tp!=='sal')return;const m=mes(s.key),v=+t.valor,sg=snaps[s.key]||(snaps[s.key]={});
- sg.adj={liq:s.campo==='liq'?v:m.liq,adiant:s.campo==='adiant'?v:m.adiant};markS(s.key);if(typeof flush==='function')flush();
- impDec(id,'aprovado',null);toast((s.campo==='liq'?'Salário':'Adiantamento')+' de '+lbl(s.key)+' atualizado para '+R(v))}
+function impSalAlvo(d,c){const K=d.slice(0,7),N=addM(K,1),ms=x=>new Date(x+'T12:00').getTime(),t0=ms(d);
+ return [['liq',K,quintoUtil(K)],['adiant',K,K+'-20'],['liq',N,quintoUtil(N)]].filter(x=>!c||x[0]===c).map(([campo,key,dt])=>({campo,key,dist:Math.abs(ms(dt)-t0)})).sort((a,b)=>a.dist-b.dist)[0]}
+const salNome=c=>c==='liq'?'Salário':'Adiantamento';
+function salAtual(key,c){try{return mes(key)[c==='liq'?'liq':'adiant']}catch(e){return 0}}
+/* grava o valor no campo do topo (pagamento mensal ou adiantamento) do mês, mantendo o outro */
+function salAplicar(key,c,v){const m=mes(key),sg=snaps[key]||(snaps[key]={});sg.adj={liq:c==='liq'?v:m.liq,adiant:c==='adiant'?v:m.adiant};markS(key)}
 const impDia=d=>+d.slice(8,10)>=20?'d20':'d5';
 /* cartão: usa a data como veio do banco (para parcelas, a Pluggy já manda a data da própria parcela) */
 function impDataCartao(t){return t.data}
 function quando(iso){const h=(Date.now()-new Date(iso))/36e5;if(h<1)return 'há poucos minutos';if(h<24)return 'há '+Math.floor(h)+' h';const d=new Date(iso);return 'em '+pad(d.getDate())+'/'+pad(d.getMonth()+1)+' às '+pad(d.getHours())+':'+pad(d.getMinutes())}
-function impRow(t){const s=impSug(t),card=t.conta_tipo==='CREDIT',ent=t.movimento==='entrada',pf=s.tp==='pf',sal=s.tp==='sal',pc=impParc(t),dup=pf||sal||pc?null:impDup(t),id=esc(t.id),
+function impRow(t){const s=impSug(t),card=t.conta_tipo==='CREDIT',ent=t.movimento==='entrada',pf=s.tp==='pf',pc=impParc(t),dup=pf||pc?null:impDup(t),id=esc(t.id),
  pN=+t.total_parcelas,pPs=t.grpP||[+t.parcela],pT=pc?impTot(t):null,pTot=pT&&pT.tot,
  vis=s.tp==='xg'||s.tp==='xr'?['cxr',SAFE]:card||pf?['cc',CARD]:ent?['rec',ARU18]:['dsp',ARD18],base=s.tp==='ign'?(card?'c':ent?'r':'d'):s.tp,
- salAt=sal?(()=>{try{return mes(s.key)[s.campo]}catch(e){return 0}})():0,
- LB={c:'Lançar como cartão',d:'Lançar como despesa',r:'Lançar como receita',xg:'Lançar como caixinha (guardar)',xr:'Lançar como caixinha (resgatar)',pf:'Registrar pagamento da fatura',sal:sal?'Atualizar '+impSalNome(s.campo):''},fk=pf?impFatKey(t.data):'',
- tags=(sal?`<span class="itg" style="color:var(--ok)">Sugestão: atualizar o ${impSalNome(s.campo)} de ${lbl(s.key)} · hoje ${R(salAt)}</span>`:'')+(s.tp==='ign'?`<span class="itg">Sugestão: ignorar · ${s.why}</span>`:'')+(pf?`<span class="itg" style="color:var(--cc)">Fatura de ${lbl(fk)} · total ${R(fatTot(fk))}</span>`:'')+(dup?`<span class="itg">Já lançado? Parecido com ${esc(dup.nome)} · ${fmtS(dup.data)}</span>`:''),
+ LB={c:'Lançar como cartão',d:'Lançar como despesa',r:'Lançar como receita',xg:'Lançar como caixinha (guardar)',xr:'Lançar como caixinha (resgatar)',pf:'Registrar pagamento da fatura'},fk=pf?impFatKey(t.data):'',
+ tags=(s.tp==='ign'?`<span class="itg">Sugestão: ignorar · ${s.why}</span>`:'')+(pf?`<span class="itg" style="color:var(--cc)">Fatura de ${lbl(fk)} · total ${R(fatTot(fk))}</span>`:'')+(dup?`<span class="itg">Já lançado? Parecido com ${esc(dup.nome)} · ${fmtS(dup.data)}</span>`:''),
  B=(c,tip,fn,ic)=>`<button class="${c}" data-tip="${tip}" aria-label="${tip}" onclick="${fn}">${ic}</button>`,
  /* mesma regra em todas as linhas: lançar à esquerda, ignorar à direita */
  act=impAba!=='pendente'?B('vol','Voltar para pendentes',`impDec('${id}','pendente')`,I_VOL)
@@ -610,11 +608,10 @@ function impDec(id,st,lid){const ids=impIds(id);imp.forEach(t=>{if(ids.includes(
 function impLancar(id){const t=impVw[id]||imp.find(x=>x.id===id);if(!t)return;const s=impSug(t),card=t.conta_tipo==='CREDIT',ent=t.movimento==='entrada',tp=s.tp==='ign'?(card?'c':ent?'r':'d'):s.tp,
  nome=String(t.descricao||'').replace(/[<>"'`]/g,'').trim().slice(0,80)+(t.parcela&&t.total_parcelas?' '+t.parcela+'/'+t.total_parcelas:'');
  if(tp==='pf')return openPagFat(id);
- if(tp==='sal')return impSalAtualizar(id);
  if(tp==='xg'||tp==='xr'){openCxMov(tp==='xg'?'g':'r');ctxC.imp=id;$('x_v').value=fm(t.valor);$('x_d').value=t.data;$('x_n').value=nome;$('x_dia').value=impDia(t.data);return}
  if(tp==='c'&&impParc(t))return impLancarParc(t,id);
  const data=tp==='c'?impDataCartao(t):t.data;
- openItem('mes',0,tp==='c'?'d5':impDia(data),{valor:+t.valor,cartao:tp==='c',data,tipo:tp==='r'?'r':undefined});ctx.imp=id;$('i_n').value=nome;upd()}
+ openItem('mes',0,tp==='c'?'d5':impDia(data),{valor:+t.valor,cartao:tp==='c',data,tipo:tp==='r'?'r':undefined,salOpt:tp==='r'});ctx.imp=id;$('i_n').value=nome;upd()}
 /* compra parcelada: abre já com valor total, parcelado em Nx e data da compra; pula as parcelas que já existem */
 function impLancarParc(t,id){const n=+t.total_parcelas,o=impOrig(t),{ps,gid}=impParcSis(t),pt=impTot(t),tot=pt.tot,ex=[...ps].sort((a,b)=>a-b);
  openItem('mes',0,'d5',{valor:tot,cartao:true,data:o});ctx.imp=id;ctx.pular=ps;ctx.pularN=n;ctx.pularGid=gid;
@@ -657,8 +654,7 @@ function drawCfg(){const d=draft,ad=adOf(d),on=t=>cfgTab===t?' on':'';$('m1').in
 <div class="g2"><div><label>Outros descontos</label><input id="s_out" ${MY} value="${fm(d.outros)}" oninput="mk(this);sal()"></div><div><label>Líquido 5º dia útil</label><input id="s_liq" ${MY} value="${fm(Math.max(0,d.base-ad-d.outros))}" oninput="mk(this);sal('liq')"></div></div>
 <div class="sum"><span>Total de descontos</span><b id="s_tot">${R(ad+d.outros)}</b></div>
 <div class="hint">Editar "Outros descontos" recalcula o líquido, e vice-versa. O adiantamento já entra no total de descontos.</div>
-<label style="font-size:13px;color:var(--tx);margin:18px 0 6px">Nome de quem paga o salário (Open Finance)</label><input id="s_nome" value="${esc(d.nomeSalario||'')}" placeholder="Como aparece no extrato" autocomplete="off">
-<div class="hint">Transferências recebidas desse nome aparecem em "A validar" com sugestão de atualizar o salário (se a data estiver mais perto do 5º dia útil) ou o adiantamento (se estiver mais perto do dia 20) daquele mês. Ignorar não muda nada.</div></div></div>
+</div></div>
 <div class="ctab${on('fix')}" data-t="fix"><div class="box cfx"><h4>Valores fixos (despesas e receitas)</h4><button class="add" onclick="openItem('cfg',0,'d5')">+ Novo valor fixo</button><div id="cfg_fx"></div></div></div>
 <div class="ctab${on('car')}" data-t="car"><div class="box"><h4>Cartão de crédito</h4><div class="g2"><div><label>Dia de fechamento</label><input id="c_f" ${DG} value="${d.cartao.fech}" oninput="dg(this,2)"></div><div><label>Dia de vencimento</label><input id="c_v" ${DG} value="${d.cartao.venc}" oninput="dg(this,2)"></div></div>
 <label>Limite</label><input id="c_l" ${MY} value="${fm(d.cartao.limite)}" oninput="mk(this)"></div></div>
@@ -677,7 +673,7 @@ function cfgSetPP(v){cfgPP=+v;try{localStorage.setItem('prumo_fx_pp',String(cfgP
 function sal(f){const b=pn($('s_base')),ad=b*pi($('s_pct'))/100;
  if(f==='liq'){$('s_out').value=fm(Math.max(0,b-ad-pn($('s_liq'))))}else{$('s_liq').value=fm(Math.max(0,b-ad-pn($('s_out'))))}
  $('s_ad').value=fm(ad);$('s_tot').textContent=R(ad+pn($('s_out')))}
-function readCfg(){draft.base=pn($('s_base'));draft.pct=pi($('s_pct'));draft.outros=pn($('s_out'));draft._ap=$('c_ap').checked;draft.nomeSalario=$('s_nome').value.trim();
+function readCfg(){draft.base=pn($('s_base'));draft.pct=pi($('s_pct'));draft.outros=pn($('s_out'));draft._ap=$('c_ap').checked;delete draft.nomeSalario;
  draft.cartao={fech:pi($('c_f')),venc:pi($('c_v')),limite:pn($('c_l'))}}
 function closeCfg(){$('m1').innerHTML='';draft=null}
 function askReset(){$('m2').innerHTML=`<div class="ov top2" onclick="if(event.target===this)$('m2').innerHTML=''"><div class="sheet"><h3>Zerar o sistema <button class="ib" onclick="$('m2').innerHTML=''" aria-label="Fechar">✕</button></h3>
@@ -710,7 +706,7 @@ function openItem(mode,id,dia,pre){let list,it,key=k;
   if(id&&!it){toast('Fixo de mês futuro: edite em Modelo mensal');return}}
  const fx=mode==='cfg'||!!(it&&it.fixo);
  it=it||Object.assign({id:0,nome:'',valor:'',cartao:false,dia:dia||'d5',data:today},pre||{});ctx={mode,id,list,fx,it,key};
- const par=!fx&&!id,pi=it.parc?parcInfo(it,key):null,pc=it.parc?`<div class="box" style="margin:12px 0 10px"><h4 role="button" tabindex="0" aria-expanded="false" style="cursor:pointer" onclick="togParc(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();togParc(this)}"><span class="chev">›</span> Despesa parcelada <span class="pc">${it.parc.p}/${it.parc.n}</span></h4>
+ const par=!fx&&!id,sOp=!fx&&!!(it.sal||it.salOpt),pi=it.parc?parcInfo(it,key):null,pc=it.parc?`<div class="box" style="margin:12px 0 10px"><h4 role="button" tabindex="0" aria-expanded="false" style="cursor:pointer" onclick="togParc(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();togParc(this)}"><span class="chev">›</span> Despesa parcelada <span class="pc">${it.parc.p}/${it.parc.n}</span></h4>
  <div class="sum" style="border:0;margin:0;padding:0"><span>Compra</span><b>${it.parc.n}x de ${R(pi.comum)}</b></div><div class="sum"><span>${pi.falta?'Total aproximado':'Total'}</span><b>${R(pi.tot)}</b></div><div class="sum"><span>Parcelas após esta</span><b>${it.parc.n-it.parc.p}</b></div>
  <div id="i_pl" hidden>${parcList(pi,it)}</div>
  <div class="hint"><b>Atenção!</b> Esta é uma despesa repetida (${it.parc.p}/${it.parc.n}). Ao salvar ou excluir, aplicar a:</div>
@@ -719,6 +715,7 @@ function openItem(mode,id,dia,pre){let list,it,key=k;
  <label class="chk" style="color:var(--tx);font-size:14px"><input type="radio" name="sc" value="all">Todas (incluindo efetivadas)</label></div>`:'';
  $('m2').innerHTML=`<div class="ov top2" onclick="if(event.target===this)$('m2').innerHTML=''"><div class="sheet"><h3>${id?'Editar':'Novo'} ${fx?'valor fixo':'lançamento'} <button class="ib" onclick="$('m2').innerHTML=''" aria-label="Fechar">✕</button></h3>
 <div class="seg"><button id="t_d" onclick="setT('d')">− Despesa</button><button id="t_r" onclick="setT('r')">＋ Receita</button></div><input type="hidden" id="i_t" value="${it.tipo==='r'?'r':'d'}">
+ ${sOp?`<div id="w_s"><label>Tipo de receita</label><label class="chk" style="color:var(--tx);font-size:14px;margin-top:4px"><input id="i_sl" type="checkbox" ${it.sal==='liq'?'checked':''} onchange="setSal('liq')"><span>Pagamento Mensal</span></label><label class="chk" style="color:var(--tx);font-size:14px"><input id="i_sa" type="checkbox" ${it.sal==='adiant'?'checked':''} onchange="setSal('adiant')"><span>Adiantamento</span></label></div>`:''}
  <label>Nome</label><input id="i_n" value="${it.nome}" placeholder="Ex.: Condomínio">
  <div class="g2"><div><label>${par?'Valor total':it.parc?'Valor da parcela':'Valor'}</label><input id="i_v" ${MY} value="${it.valor===''?'':fm(it.valor)}" oninput="mk(this);upd()"></div>
  <div>${fx?`<label>Dia do vencimento</label><input id="i_dt" ${DG} value="${it.dv||''}" oninput="dg(this,2)">`:`<label>${it.parc?'Data desta parcela':'Data'}</label><input id="i_dt" type="date" value="${it.data}" onchange="upd()">`}</div></div>
@@ -726,7 +723,7 @@ function openItem(mode,id,dia,pre){let list,it,key=k;
  ${par?`<div class="chk" id="w_p"><input id="i_p" type="checkbox" onchange="upd()"><span>Parcelado em</span><input id="i_pn" ${DG} value="2" style="width:80px" disabled oninput="dg(this,2);upd()"><span>x</span></div>`:''}
  <label id="l_d">Dia do mês</label><select id="i_d"><option value="d5">5º dia útil</option><option value="d20">Dia 20</option></select>
  <div class="hint" id="i_h"></div>${pc}<button class="pri" onclick="saveItem()">Salvar</button>${id?'<button class="dan" onclick="delItem()">Excluir</button>':''}</div></div>`;
- $('i_d').value=it.dia;setT($('i_t').value)}
+ $('i_d').value=it.dia;setT($('i_t').value);if(sOp&&it.sal)setSal()}
 /* parcelas do mesmo grupo: valor comum (o que mais se repete), total = soma das parcelas lançadas (as que faltam entram pelo valor comum) */
 function parcInfo(it,key){const n=it.parc.n,G={};
  if(it.gid)for(const kk in extras)for(const x of extras[kk])if(x.gid===it.gid&&x.parc)G[x.parc.p]={x,kk};
@@ -743,33 +740,49 @@ function parcList(pi,it){let h='';for(let p=1;p<=it.parc.n;p++){const g=pi.G[p],
 function togParc(h){const l=$('i_pl'),o=l.hidden;l.hidden=!o;h.setAttribute('aria-expanded',o);h.querySelector('.chev').classList.toggle('o',o)}
 function setT(t){$('i_t').value=t;const r=t==='r';$('t_d').classList.toggle('on',!r);$('t_r').classList.toggle('on',r);
  $('w_c').style.display=r?'none':'';const wp=$('w_p');if(wp){wp.style.display=r?'none':'';if(r)$('i_p').checked=false}
- if(r)$('i_c').checked=false;$('i_n').placeholder=r?'Ex.: Aluguel recebido':'Ex.: Condomínio';$('l_d').textContent=r?'Entra no':'Dia do mês';upd()}
-function upd(){const c=$('i_c').checked;if(c)$('i_d').value='d5';$('i_d').disabled=c;let h=c?'Cartão sempre vai para o 5º dia útil. ':'';
- if(!ctx.fx){const dt=$('i_dt').value;if(dt)h+=($('i_t').value==='r'?'Cai em ':'Entra em ')+lbl(billKey(dt,c))+(c?' (fechamento dia '+cfg.cartao.fech+')':'')+'. '}
+ if(r)$('i_c').checked=false;$('i_n').placeholder=r?'Ex.: Aluguel recebido':'Ex.: Condomínio';$('l_d').textContent=r?'Entra no':'Dia do mês';const ws=$('w_s');if(ws){ws.style.display=r?'':'none';if(!r){$('i_sl').checked=false;$('i_sa').checked=false;setSal()}}upd()}
+/* Pagamento Mensal / Adiantamento: marcar trava o nome; desmarcar devolve o nome original */
+function setSal(c){const a=$('i_sl'),b=$('i_sa'),n=$('i_n');if(!a)return;
+ if(c==='liq'&&a.checked)b.checked=false;if(c==='adiant'&&b.checked)a.checked=false;
+ const on=a.checked?'liq':b.checked?'adiant':'';
+ if(on){if(!n.disabled)ctx.nomeOrig=n.value;n.value=salNome(on);n.disabled=true}
+ else if(n.disabled){n.value=ctx.nomeOrig||'';n.disabled=false}
+ upd()}
+function upd(){const c=$('i_c').checked,sl=$('i_sl'),so=sl?(sl.checked?'liq':$('i_sa').checked?'adiant':''):'';if(c)$('i_d').value='d5';if(so)$('i_d').value=so==='liq'?'d5':'d20';$('i_d').disabled=c||!!so;let h=c?'Cartão sempre vai para o 5º dia útil. ':'';
+ if(!ctx.fx){const dt=$('i_dt').value;if(dt){if(so){const a=impSalAlvo(dt,so);h+='Atualiza '+(so==='liq'?'o pagamento mensal':'o adiantamento')+' de '+lbl(a.key)+' (hoje '+R(salAtual(a.key,so))+') e entra em Receitas sem somar de novo. '}else h+=($('i_t').value==='r'?'Cai em ':'Entra em ')+lbl(billKey(dt,c))+(c?' (fechamento dia '+cfg.cartao.fech+')':'')+'. '}}
  const p=$('i_p');if(p){const n=+$('i_pn').value;$('i_pn').disabled=!p.checked;if(p.checked&&n>=2)h+=n+'x de '+R(pn($('i_v'))/n)+', nos meses seguintes.'}
  $('i_h').textContent=h}
 function saveItem(){const n=$('i_n').value.trim(),v=pn($('i_v')),dt=$('i_dt').value;if(!n||!v){toast('Preencha nome e valor');return}if(!dt){toast('Informe a data');return}
- const TP=$('i_t').value,o={nome:n,valor:v,cartao:TP==='r'?false:$('i_c').checked,dia:$('i_d').value,tipo:TP==='r'?'r':undefined},it=ctx.it;
+ const TP=$('i_t').value,sl=$('i_sl'),SL=!ctx.fx&&TP==='r'&&sl?(sl.checked?'liq':$('i_sa').checked?'adiant':''):'',
+  o={nome:SL?salNome(SL):n,valor:v,cartao:TP==='r'?false:$('i_c').checked,dia:SL?(SL==='liq'?'d5':'d20'):$('i_d').value,tipo:TP==='r'?'r':undefined,sal:SL||undefined},it=ctx.it;
  if(ctx.fx){o.dv=Math.min(31,Math.max(1,+dt));if(ctx.id)Object.assign(it,o);else ctx.list.push({id:++uid,...o});if(ctx.mode==='mes')dirty.snaps.add(k)}
  else{o.data=dt;
-  if(!ctx.id){const p=$('i_p'),N=p&&p.checked&&TP!=='r'?Math.max(2,Math.min(48,+$('i_pn').value||2)):1,base=billKey(dt,o.cartao),
+  if(!ctx.id){const p=$('i_p'),N=p&&p.checked&&TP!=='r'?Math.max(2,Math.min(48,+$('i_pn').value||2)):1,base=SL?impSalAlvo(dt,SL).key:billKey(dt,o.cartao),
     sk=N>1&&ctx.pular&&ctx.pularN===N?ctx.pular:new Set(); // parcelas que já existem (importação)
    if(N===1)put(base,{id:++uid,...o});
    else{const c=Math.round(v*100),b=Math.floor(c/N),gid=sk.size&&ctx.pularGid||'g'+(++uid);
     for(let i=0;i<N;i++)if(!sk.has(i+1))put(addM(base,i),{id:++uid,...o,valor:(i?b:c-b*(N-1))/100,data:addMD(dt,i),parc:{p:i+1,n:N},gid})}
    toast(!sk.size?'Lançado em '+lbl(base):N>sk.size?'Lançadas '+(N-sk.size)+' de '+N+' parcelas ('+sk.size+' já existiam)':'Todas as parcelas já estavam lançadas')}
-  else{const sc=it.parc?getScope():'one',ap=it.parc?it.parc.p:0,ch=dt!==it.data||o.cartao!==it.cartao,bk=ch?billKey(dt,o.cartao):ctx.key;
+  else{const sc=it.parc?getScope():'one',ap=it.parc?it.parc.p:0,ch=dt!==it.data||o.cartao!==it.cartao,bk=SL?impSalAlvo(dt,SL).key:ch?billKey(dt,o.cartao):ctx.key;
    let T=[{key:ctx.key,it}];
    if(it.parc&&sc!=='one'){T=[];for(const kk in extras)extras[kk].forEach(x=>{if(x.gid===it.gid&&(sc==='all'||x.parc.p>=ap))T.push({key:kk,it:x})})}
    T.forEach(t=>{const dp=t.it.parc?t.it.parc.p-ap:0;dirty.ext.add(t.key);extras[t.key]=extras[t.key].filter(x=>x!==t.it);
     Object.assign(t.it,o,{data:addMD(dt,dp)});put(addM(bk,dp),t.it)});
    if(bk!==ctx.key)toast('Movido para '+lbl(bk))}}
+ if(SL){const ak=impSalAlvo(dt,SL).key;salAplicar(ak,SL,v);toast((SL==='liq'?'Pagamento mensal':'Adiantamento')+' de '+lbl(ak)+' atualizado para '+R(v))}
  $('m2').innerHTML='';flush();if(ctx.imp&&!ctx.id)impDec(ctx.imp,'aprovado',uid);ctx.mode==='cfg'?drawCfg():render()}
 function delItem(){const it=ctx.it;
  if(ctx.fx){ctx.list.splice(ctx.list.indexOf(it),1);if(ctx.mode==='mes')dirty.snaps.add(k)}
  else{const sc=it.parc?getScope():'one',gone=x=>x===it||(it.parc&&sc!=='one'&&x.gid===it.gid&&(sc==='all'||x.parc.p>=it.parc.p));
   for(const kk in extras){const b=extras[kk].length;extras[kk]=extras[kk].filter(x=>!gone(x));if(extras[kk].length!==b)dirty.ext.add(kk)}}
  $('m2').innerHTML='';flush();ctx.mode==='cfg'?drawCfg():render()}
+/* Migração única: cria "Salário" e "Adiantamento" em Receitas com os valores do topo de cada mês já existente (só partes já vencidas) */
+function migrarSal(){if(cfg.salMig)return;const cm=today.slice(0,7);let n=0;
+ Object.keys(snaps).sort().filter(key=>key<=cm).forEach(key=>{const m=mes(key);
+  [['liq',m.liq,quintoUtil(key),'d5'],['adiant',m.adiant,key+'-20','d20']].forEach(([c,v,dt,dia])=>{
+   if(!(v>0)||dt>today||(extras[key]||[]).some(x=>x.sal===c))return;
+   put(key,{id:++uid,nome:salNome(c),valor:v,cartao:false,dia,data:dt,tipo:'r',sal:c});n++})});
+ cfg.salMig=true;dirty.cfg=true;if(n)setTimeout(()=>toast(n+(n>1?' lançamentos de Salário/Adiantamento criados':' lançamento de Salário/Adiantamento criado')),3000)}
 /* ---- Ponte: mantém google.script.run, agora gravando no Supabase ---- */
 const SB_URL='https://fjvoaronhxmylxwowjyz.supabase.co';   // Project URL (Project Settings > API)
 const SB_KEY='sb_publishable_AeNBAta1naCFB7rnOIXxuQ_P07QsYqh';                    // chave anon/publishable — NUNCA a service_role
@@ -784,7 +797,7 @@ const API={
  async getAll(){await uid_();
   const [c,ms,ls,xs]=await Promise.all([SB().from('config').select('dados').maybeSingle().then(ok_),todos_('meses','mes,dados','mes'),todos_('lancamentos','*','id',1),todos_('caixinha','*','id',1)]);
   const snaps={},extras={};ms.forEach(r=>snaps[r.mes]=r.dados);
-  ls.forEach(r=>{const it={id:+r.id,nome:r.nome,valor:+r.valor,cartao:!!r.cartao,dia:r.dia,data:r.data||''};if(r.tipo==='r')it.tipo='r';
+  ls.forEach(r=>{const it={id:+r.id,nome:r.nome,valor:+r.valor,cartao:!!r.cartao,dia:r.dia,data:r.data||''};if(r.tipo==='r')it.tipo='r';if(/^sal:/.test(r.grupo||''))it.sal=r.grupo.slice(4);
    if(r.parcela&&r.total_parcelas){it.parc={p:r.parcela,n:r.total_parcelas};it.gid=r.grupo||''}(extras[r.mes]=extras[r.mes]||[]).push(it)});
   return {cfg:c?c.dados:null,snaps,extras,cx:xs.map(r=>({id:+r.id,data:r.data||'',tipo:r.tipo,valor:+r.valor,nome:r.nome||'',dia:r.dia||'d5'}))}},
  /* grava primeiro e só depois remove o que saiu — assim uma falha no meio não apaga dados */
@@ -793,7 +806,7 @@ const API={
   if(p.snaps)ok_(await db.from('meses').upsert(Object.keys(p.snaps).map(m=>({user_id:u,mes:m,dados:p.snaps[m]})),{onConflict:'user_id,mes'}));
   if(p.ext){const ks=Object.keys(p.ext),rows=[];
    ks.forEach(m=>(p.ext[m]||[]).forEach(it=>rows.push({user_id:u,id:it.id,mes:m,nome:it.nome,valor:it.valor,cartao:!!it.cartao,dia:it.dia||'d5',data:it.data||null,
-    parcela:it.parc?it.parc.p:null,total_parcelas:it.parc?it.parc.n:null,grupo:it.gid||null,tipo:it.tipo==='r'?'r':null,excluido_em:null})));
+    parcela:it.parc?it.parc.p:null,total_parcelas:it.parc?it.parc.n:null,grupo:it.sal?'sal:'+it.sal:(it.gid||null),tipo:it.tipo==='r'?'r':null,excluido_em:null})));
    if(rows.length)ok_(await db.from('lancamentos').upsert(rows,{onConflict:'user_id,id'}));
    let d=excluir_('lancamentos',u).in('mes',ks);if(rows.length)d=d.not('id','in','('+rows.map(r=>r.id).join(',')+')');ok_(await d)}
   if(p.cx){const rows=p.cx.map(x=>({user_id:u,id:x.id,data:x.data||null,tipo:x.tipo,valor:x.valor,nome:x.nome||'',dia:x.dia||'d5',excluido_em:null}));
@@ -833,7 +846,7 @@ async function doLogin(){const e=$('lg_e').value.trim(),s=$('lg').value;if(!e||!
  catch(x){login(/invalid/i.test(x.message||'')?'E-mail ou senha incorretos.':'Não foi possível entrar: '+(x.message||x));$('lg_e').value=e}}
 async function sair(){try{await SB().auth.signOut()}catch(e){}location.reload()}
 function load(){$('app').innerHTML='<div class="hint" style="text-align:center;margin-top:30vh">Carregando…</div>';
- google.script.run.withSuccessHandler(d=>{cfg=Object.assign(defCfg(),d.cfg||{});if(!cfg.pagReal){cfg.pagReal=today;dirty.cfg=true}snaps=d.snaps||{};extras=d.extras||{};cx=d.cx||[];mes(openKey());k=today.slice(0,7);flt=+today.slice(8,10)>=20?'d20':'d5';mes(k);flush();render();hideSplash();impLoad().then(()=>{if($('app').querySelector('.kpis'))render()})})
+ google.script.run.withSuccessHandler(d=>{cfg=Object.assign(defCfg(),d.cfg||{});if(!cfg.pagReal){cfg.pagReal=today;dirty.cfg=true}snaps=d.snaps||{};extras=d.extras||{};cx=d.cx||[];mes(openKey());k=today.slice(0,7);flt=+today.slice(8,10)>=20?'d20':'d5';mes(k);migrarSal();flush();render();hideSplash();impLoad().then(()=>{if($('app').querySelector('.kpis'))render()})})
  .withFailureHandler(e=>{if(String(e.message).includes('UNAUTHORIZED'))return login()
   hideSplash();$('app').innerHTML=`<div class="box" style="margin-top:18vh"><h4>Não foi possível carregar</h4><div class="hint">${e.message}</div><button class="pri" onclick="load()">Tentar de novo</button></div>`}).getAll()}
 function start(){if(/SEU-PROJETO|SUA-CHAVE/.test(SB_URL+SB_KEY)){hideSplash();$('app').innerHTML='<div class="box" style="margin-top:18vh"><h4>Falta configurar</h4><div class="hint">Edite as constantes SB_URL e SB_KEY no index.html com a URL e a chave anon do projeto no Supabase.</div></div>';return}
