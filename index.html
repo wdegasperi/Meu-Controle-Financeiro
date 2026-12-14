@@ -189,7 +189,7 @@ input[type=checkbox]:focus-visible{outline:2px solid var(--ac);outline-offset:2p
 .sheet{scrollbar-width:thin;scrollbar-color:var(--ln) transparent;scrollbar-color:color-mix(in srgb,var(--mut) 45%,transparent) transparent}
 .sheet::-webkit-scrollbar{width:10px}.sheet::-webkit-scrollbar-track{background:transparent}
 .sheet::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--mut) 45%,transparent);border-radius:99px;border:3px solid var(--bg)}
-@media(max-width:899px){.ctabs .tl{display:none}.ctabs .ts{display:inline}.lpd{display:none}.lpm{display:inline}.ift{justify-content:space-between;gap:6px 8px}.ipg button{width:30px}}
+@media(max-width:899px){.seg.ctabs button{font-size:13px;padding:9px 2px}.ctabs .tl{display:none}.ctabs .ts{display:inline}.lpd{display:none}.lpm{display:inline}.ift{justify-content:space-between;gap:6px 8px}.ipg button{width:30px}}
 @media(min-width:900px){
  .ish{display:none}.ifg{touch-action:auto;user-select:auto;-webkit-user-select:auto}
  .row.ir,.ihd{display:grid;grid-template-columns:18px 26px minmax(0,1fr) 130px 76px;gap:12px;align-items:center;padding:8px 14px}
@@ -762,8 +762,8 @@ function toast(t){const e=document.createElement('div');e.className='toast';e.te
 /* ---- Modelo mensal ---- */
 function openCfg(){draft=JSON.parse(JSON.stringify(cfg));cfgTab='mod';cfgPg=1;drawCfg()}
 let cfgTab='mod',cfgPg=1,cfgPP=(()=>{try{const v=+localStorage.getItem('prumo_fx_pp');return IMP_PPS.includes(v)?v:5}catch(e){return 5}})();
-const CFG_T=[['mod','Modelo mensal','Modelo'],['fix','Valores fixos','Fixos'],['car','Cartão de crédito','Cartão'],['ger','Conta e segurança','Conta']];
-function cfgAba(t){cfgTab=t;document.querySelectorAll('.ctabs button,.ctab').forEach(x=>x.classList.toggle('on',x.dataset.t===t))}
+const CFG_T=[['mod','Modelo mensal','Modelo'],['fix','Valores fixos','Fixos'],['car','Cartão de crédito','Cartão'],['ger','Conta e segurança','Conta'],['imp','Importar dados','Importar']];
+function cfgAba(t){cfgTab=t;$('cfg_ft').hidden=t==='imp';document.querySelectorAll('.ctabs button,.ctab').forEach(x=>x.classList.toggle('on',x.dataset.t===t))}
 function drawCfg(){const d=draft,ad=adOf(d),on=t=>cfgTab===t?' on':'';$('m1').innerHTML=`<div class="ov" onclick="if(event.target===this)closeCfg()"><div class="sheet sheet-cfg"><h3>Configurações gerais <button class="ib" onclick="closeCfg()" aria-label="Fechar">✕</button></h3>
 <div class="seg ctabs">${CFG_T.map(([v,l,c])=>`<button class="${on(v)}" data-t="${v}" onclick="cfgAba('${v}')"><span class="tl">${l}</span><span class="ts">${c}</span></button>`).join('')}</div>
 <div class="ctab${on('mod')}" data-t="mod"><div class="box"><h4>Salário</h4><label>Salário base</label><input id="s_base" ${MY} value="${fm(d.base)}" oninput="mk(this);sal()">
@@ -778,8 +778,11 @@ function drawCfg(){const d=draft,ad=adOf(d),on=t=>cfgTab===t?' on':'';$('m1').in
 <div class="ctab${on('ger')}" data-t="ger">
 <div class="box"><h4>Face ID neste aparelho</h4><div class="hint" style="margin:0 0 10px">${bioOn()?'Ativado: ao abrir o site, toque em "Desbloquear com Face ID" para entrar.':'Pede o Face ID (ou a biometria do aparelho) ao abrir o site. Vale só para este aparelho.'}</div><button class="sbt" onclick="bioToggle()">${bioOn()?'Desativar Face ID':'Ativar Face ID'}</button></div>
 <div class="box"><h4>Sessão e dados</h4><button class="dan" style="border-color:var(--ln);color:var(--mut);margin-top:0" onclick="sair()">Sair da conta</button><button class="dan" onclick="askReset()">Zerar o sistema…</button></div></div>
-<label class="chk" style="color:var(--tx);font-size:14px;margin:4px 2px 0"><input id="c_ap" type="checkbox" ${(d._ap===undefined?startedMonths().some(emptyM):d._ap)?'checked':''}><span>Ao salvar, escolher meses já iniciados para refazer com este modelo</span></label>
-<button class="pri" onclick="saveCfg()">Salvar</button></div></div>`;cfgFx()}
+<div class="ctab${on('imp')}" data-t="imp"><div class="box"><h4>Importar dados</h4><div class="hint" style="margin:0 0 10px">Traga de uma vez despesas (cartão ou Pix/Débito), receitas e movimentações da caixinha. Baixe a planilha modelo, preencha e envie. Você confere tudo antes de gravar.</div>
+<a class="sbt" href="modelo-importacao.xlsx" download style="display:inline-block;text-decoration:none">Baixar planilha modelo</a>
+<input id="arq_f" type="file" accept=".xlsx" hidden onchange="arqLer(this)"><button class="pri" id="arq_b" onclick="$('arq_f').click()">Escolher planilha</button><div class="hint" id="arq_msg" role="status"></div></div></div>
+<div id="cfg_ft" ${cfgTab==='imp'?'hidden':''}><label class="chk" style="color:var(--tx);font-size:14px;margin:4px 2px 0"><input id="c_ap" type="checkbox" ${(d._ap===undefined?startedMonths().some(emptyM):d._ap)?'checked':''}><span>Ao salvar, escolher meses já iniciados para refazer com este modelo</span></label>
+<button class="pri" onclick="saveCfg()">Salvar</button></div></div></div>`;cfgFx()}
 /* Valores fixos: paginação igual à da tela "A validar" */
 function cfgFx(){const el=$('cfg_fx');if(!el||!draft)return;const L=draft.fixos,np=Math.max(1,Math.ceil(L.length/cfgPP));cfgPg=Math.min(Math.max(1,cfgPg),np);
  const a=(cfgPg-1)*cfgPP,P=L.slice(a,a+cfgPP);
@@ -810,6 +813,97 @@ function openApply(){const rows=startedMonths().map(key=>{const sn=snaps[key],em
  <div class="hint">Por padrão, mudanças no modelo valem só para os meses que ainda vão começar. Marque abaixo os meses que devem ser refeitos com o modelo atual (salário e valores fixos). Lançamentos avulsos e parcelas não mudam.</div>
  <div class="box" style="margin-top:10px">${rows}</div><button class="pri" onclick="doApply()">Aplicar</button><button class="dan" style="border-color:var(--ln);color:var(--mut)" onclick="$('m2').innerHTML=''">Agora não</button></div></div>`}
 function doApply(){const ks=[...document.querySelectorAll('.ap:checked')].map(x=>x.value);ks.forEach(key=>{snaps[key]=mkSnap();dirty.snaps.add(key)});flush();$('m2').innerHTML='';toast(ks.length?'Modelo aplicado em '+ks.map(lbl).join(' e '):'Nenhum mês alterado');render()}
+/* ---- Importar dados por planilha (.xlsx) ----
+   Lê o arquivo no próprio aparelho, mostra a conferência e só grava depois da confirmação. */
+const ARQ_MAX=500,ARQ_LIB='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',
+ ARQ_SRI='sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz';
+let arqLinhas=[],arqDup=false;
+function arqScript(){return window.ExcelJS?Promise.resolve():new Promise((ok,er)=>{const s=document.createElement('script');s.src=ARQ_LIB;s.integrity=ARQ_SRI;s.crossOrigin='anonymous';s.onload=ok;s.onerror=()=>{s.remove();er(new Error('não foi possível carregar o leitor de planilhas. Verifique a conexão.'))};document.head.appendChild(s)})}
+/* valor "puro" da célula (fórmula, texto formatado ou link) */
+function arqCel(v){if(!v||typeof v!=='object'||v instanceof Date)return v??'';if(v.richText)return v.richText.map(x=>x.text).join('');return arqCel(v.result??v.text??'')}
+function arqData(v){let y,m,d,x;
+ if(v instanceof Date){y=v.getUTCFullYear();m=v.getUTCMonth()+1;d=v.getUTCDate()}
+ else{const s=String(v).trim();if(x=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)){d=+x[1];m=+x[2];y=+x[3]}else if(x=s.match(/^(\d{4})-(\d{2})-(\d{2})$/)){y=+x[1];m=+x[2];d=+x[3]}else return ''}
+ const t=new Date(Date.UTC(y,m-1,d));return t.getUTCMonth()===m-1&&t.getUTCDate()===d&&y>=2026&&y<=2100?y+'-'+pad(m)+'-'+pad(d):''}
+function arqValor(v){if(typeof v!=='number'){let s=String(v).replace(/R\$|\s/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');v=/^\d+(\.\d+)?$/.test(s)?+s:NaN}
+ return v>0&&v<1e9?Math.round(v*100)/100:0}
+function arqPer(v,data){const s=norm(String(v).trim());if(!s)return impDia(data);if(/^(d|dia ?)?20$/.test(s))return 'd20';if(/^(d5|5.?( ?dia)?( util)?)$/.test(s))return 'd5';return ''}
+const arqTxt=v=>String(v).replace(/[<>"'`]/g,'').replace(/\s+/g,' ').trim().slice(0,80);
+/* linhas preenchidas de uma aba, indexadas pelo título da coluna */
+function arqAba(wb,nome,obrig){const ws=wb.worksheets.find(w=>norm(w.name).trim()===nome);if(!ws)return null;
+ const col={};ws.getRow(1).eachCell((c,n)=>col[norm(arqCel(c.value)).replace(/\*/g,'').trim()]=n);
+ if(obrig.some(c=>!col[c]))throw new Error('A aba "'+ws.name+'" está sem colunas obrigatórias. Use a planilha modelo.');
+ const out=[];ws.eachRow((row,n)=>{if(n===1)return;const o={aba:ws.name,linha:n};let cheio=false;for(const c in col){o[c]=arqCel(row.getCell(col[c]).value);if(String(o[c]).trim()!=='')cheio=true}if(cheio)out.push(o)});return out}
+/* valida uma linha; devolve o registro normalizado ou o motivo do erro */
+function arqLinha(o,caixa){const e={aba:o.aba,linha:o.linha,cx:caixa},erro=m=>Object.assign(e,{erro:m}),
+  t=norm(String(caixa?o.movimento:o.tipo).trim());
+ e.tp=caixa?({guardar:'g',resgatar:'r','so informar':'i',informar:'i'})[t]:({cartao:'c','cartao de credito':'c','pix/debito':'d',pix:'d',debito:'d',despesa:'d',receita:'r'})[t];
+ if(!e.tp)return erro(caixa?'Movimento deve ser Guardar, Resgatar ou Só informar':'Tipo deve ser Cartão, Pix/Débito ou Receita');
+ e.data=arqData(o.data);if(!e.data)return erro('Data inválida (use dd/mm/aaaa, a partir de 2026)');
+ e.valor=arqValor(o.valor);if(!e.valor)return erro('Valor inválido (informe um número maior que zero)');
+ e.nome=arqTxt(o.descricao??'');if(!caixa&&!e.nome)return erro('Informe a descrição');
+ e.dia=(caixa&&e.tp==='i')||(!caixa&&e.tp==='c')?'d5':arqPer(o.periodo??'',e.data);if(!e.dia)return erro('Período deve ser 5º dia útil ou Dia 20');
+ if(caixa)return e;
+ const p=String(o.parcelas??'').trim();e.n=p===''?1:+p;
+ if(!Number.isInteger(e.n)||e.n<1||e.n>48)return erro('Parcelas deve ser um número de 1 a 48');
+ if(e.n>1&&e.tp==='r')return erro('Receita não pode ser parcelada');
+ if(Math.round(e.valor*100)<e.n)return erro('Valor pequeno demais para '+e.n+' parcelas');
+ return e}
+/* lançamentos que uma linha gera (mesma regra da tela Novo lançamento) */
+function arqItens(e){const o={nome:e.nome,valor:e.valor,cartao:e.tp==='c',dia:e.dia,tipo:e.tp==='r'?'r':undefined},base=billKey(e.data,o.cartao);
+ if(e.n<2)return [{key:base,it:{...o,data:e.data}}];
+ const c=Math.round(e.valor*100),b=Math.floor(c/e.n);
+ return Array.from({length:e.n},(_,i)=>({key:addM(base,i),it:{...o,valor:(i?b:c-b*(e.n-1))/100,data:addMD(e.data,i),parc:{p:i+1,n:e.n}}}))}
+const arqChave=i=>[i.tipo==='r'?'r':'d',norm(i.nome),i.data,Math.round(i.valor*100),i.parc?i.parc.p+'/'+i.parc.n:''].join('|');
+/* marca o que entra, o que já existe e os resgates sem saldo */
+function arqPlano(){const ex=new Map(),meses=new Set();
+ for(const kk in extras)for(const i of extras[kk])ex.set(arqChave(i),i.gid||'');
+ arqLinhas.forEach(e=>{if(!e.erro&&!e.cx)arqItens(e).forEach(x=>meses.add(x.key))});
+ meses.forEach(key=>((snaps[key]&&snaps[key].fixos)||cfg.fixos).forEach(f=>ex.set(arqChave({...f,data:f.cartao&&f.dv>=cfg.cartao.fech?dateOf(addM(key,-1),f.dv):dateOf(key,f.dv)}),'')));
+ arqLinhas.forEach(e=>{e.st=e.erro?'erro':'ok';e.aviso='';e.add=[];if(e.erro)return;
+  if(e.cx){const tem=cx.some(x=>x.tipo===e.tp&&x.data===e.data&&Math.round(x.valor*100)===Math.round(e.valor*100)&&norm(x.nome||'')===norm(e.nome));
+   if(tem){e.aviso='Já existe na caixinha';if(!arqDup)e.st='dup'}return}
+  const todos=arqItens(e),novos=todos.filter(x=>!ex.has(arqChave(x.it))),rep=todos.length-novos.length;
+  e.gid=todos.map(x=>ex.get(arqChave(x.it))).find(Boolean)||'';e.add=arqDup?todos:novos;
+  if(rep)e.aviso=rep===todos.length?'Já existe no sistema':rep+' de '+todos.length+' parcelas já existem';
+  if(!e.add.length)e.st='dup'});
+ const simul=[...cx,...arqLinhas.filter(e=>e.cx&&e.st==='ok'&&e.tp!=='r').map(e=>({tipo:e.tp,valor:e.valor,data:e.data}))];
+ arqLinhas.filter(e=>e.cx&&e.st==='ok'&&e.tp==='r').sort((a,b)=>a.data<b.data?-1:1).forEach(e=>{
+  const sd=simul.filter(x=>cxMonth(x.data)<=cxMonth(e.data)).reduce((a,x)=>a+(x.tipo==='r'?-x.valor:x.valor),0);
+  if(e.valor>sd+0.001){e.st='erro';e.aviso='Resgate maior que o saldo da caixinha ('+R(sd)+')'}else simul.push({tipo:'r',valor:e.valor,data:e.data})})}
+async function arqLer(input){const f=input.files[0],msg=t=>{const m=$('arq_msg');if(m)m.textContent=t};input.value='';if(!f)return;
+ if(!/\.xlsx$/i.test(f.name))return msg('Escolha um arquivo .xlsx.');
+ if(f.size>2e6)return msg('Arquivo maior que 2 MB. Use a planilha modelo.');
+ const bt=$('arq_b');bt.disabled=true;msg('Lendo a planilha…');
+ try{await arqScript();const wb=new ExcelJS.Workbook();
+  try{await wb.xlsx.load(await f.arrayBuffer())}catch(e){throw new Error('o arquivo não é uma planilha .xlsx válida.')}
+  const L=arqAba(wb,'lancamentos',['tipo','data','descricao','valor']),C=arqAba(wb,'caixinha',['movimento','data','valor']);
+  if(!L&&!C)throw new Error('não encontrei as abas "Lançamentos" e "Caixinha". Use a planilha modelo.');
+  arqLinhas=[...(L||[]).map(o=>arqLinha(o,false)),...(C||[]).map(o=>arqLinha(o,true))];
+  if(!arqLinhas.length)throw new Error('a planilha está sem lançamentos preenchidos.');
+  if(arqLinhas.reduce((a,e)=>a+(e.erro?0:e.n||1),0)>ARQ_MAX)throw new Error('o arquivo passa de '+ARQ_MAX+' lançamentos (contando parcelas). Divida em partes.');
+  arqDup=false;msg('');arqDraw()}
+ catch(e){msg('Não foi possível ler: '+e.message)}
+ finally{bt.disabled=false}}
+const arqQtd=()=>arqLinhas.reduce((a,e)=>a+(e.st!=='ok'?0:e.cx?1:e.add.length),0);
+function arqRow(e){const cls=e.cx?'cxr':({c:'cc',d:'dsp',r:'rec'})[e.tp]||'dsp',ic=e.cx?SAFE:e.tp==='c'?CARD:e.tp==='r'?ARU18:ARD18,fora='style="cursor:default'+(e.st==='ok'?'"':';opacity:.6"');
+ if(e.erro)return `<div class="row dsp" style="cursor:default"><div class="ic">!</div><div class="n"><div>Aba ${esc(e.aba)}, linha ${e.linha}</div><span class="itg">${e.erro}</span></div></div>`;
+ const tipo=e.cx?({g:'Guardar',r:'Resgatar',i:'Só informar'})[e.tp]+' · caixinha':({c:'Cartão',d:'Pix/Débito',r:'Receita'})[e.tp],
+  quando=e.cx?(e.tp==='i'?'':' · '+(e.dia==='d20'?'dia 20':'5º dia útil')):' · entra em '+lbl(billKey(e.data,e.tp==='c'))+(e.n>1?' · '+e.n+'x':'');
+ return `<div class="row ${cls}" ${fora}><div class="ic">${ic}</div><div class="n"><div>${esc(e.nome||tipo)}</div><small>${tipo} · ${fmtD(e.data)}${quando}</small>${e.aviso?`<span class="itg">${e.st==='ok'?'':'Não será importado · '}${e.aviso}</span>`:''}</div><b class="${e.cx?'bl':e.tp==='r'?'in':'dn'}">${R(e.valor)}</b></div>`}
+function arqDraw(){arqPlano();const n=arqQtd(),err=arqLinhas.filter(e=>e.st==='erro').length,rep=arqLinhas.filter(e=>!e.erro&&e.aviso.includes('existe')).length,
+  ord={erro:0,dup:1,ok:2},L=[...arqLinhas].sort((a,b)=>ord[a.st]-ord[b.st]),sh=document.querySelector('#arqx .sheet'),top=sh?sh.scrollTop:0;
+ $('m2').innerHTML=`<div class="ov top2" id="arqx" onclick="if(event.target===this)$('m2').innerHTML=''"><div class="sheet"><h3>Conferir importação <button class="ib" onclick="$('m2').innerHTML=''" aria-label="Fechar">✕</button></h3>
+ <div class="box"><b>${n} ${n===1?'item pronto':'itens prontos'} para importar</b>${err?`<div class="hint" style="color:var(--bad)">${err} ${err===1?'linha com erro não será importada':'linhas com erro não serão importadas'}.</div>`:''}
+ ${rep?`<label class="chk" style="color:var(--tx);font-size:14px"><input type="checkbox" ${arqDup?'checked':''} onchange="arqDup=this.checked;arqDraw()"><span>Importar também o que já existe (${rep})</span></label>`:''}
+ <button class="pri" onclick="arqConfirmar()" ${n?'':'disabled style="opacity:.5"'}>Importar</button></div>
+ <div class="box ibox">${L.map(arqRow).join('')}</div></div></div>`;
+ document.querySelector('#arqx .sheet').scrollTop=top}
+function arqConfirmar(){arqPlano();const L=arqLinhas.filter(e=>e.st==='ok'),n=arqQtd();arqLinhas=[];if(!n)return;
+ L.forEach(e=>{if(e.cx){cx.push({id:++uid,tipo:e.tp,valor:e.valor,data:e.data,nome:e.nome,dia:e.dia});markC();return}
+  const gid=e.n>1?e.gid||'g'+(++uid):'';
+  e.add.forEach(x=>put(x.key,{id:++uid,...x.it,...(gid?{gid}:{})}))});
+ $('m2').innerHTML='';flush();render();const t=n+(n===1?' item importado':' itens importados'),m=$('arq_msg');if(m)m.textContent=t+'.';toast(t)}
 /* ---- Item (fixo ou lançamento) ---- */
 const lbl=key=>MN[+key.slice(5)-1]+'/'+key.slice(0,4);
 const billKey=(d,card)=>{const key=d.slice(0,7);return card&&+d.slice(8,10)>=cfg.cartao.fech?addM(key,1):key};
