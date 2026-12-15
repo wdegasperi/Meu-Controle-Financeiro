@@ -344,6 +344,8 @@ function inv(key){const f=cfg.cartao.fech,v=cfg.cartao.venc,close=dateOf(key,f),
   st=pg&&today>=pg.data?'paga':today>due?(!cfg.pagReal||due<cfg.pagReal?'paga':'vencida'):today>=close?'fechada':today>=prev?'aberta':'futura';return{st,close,prev,due,pg}}
 const fmtS=d=>d.slice(8,10)+'/'+d.slice(5,7);
 const INICIO='2026-10';
+/* mês anterior a INICIO que recebeu valores fixos passa a seguir o modelo */
+const semModelo=key=>key<INICIO&&!(snaps[key]&&snaps[key].fixos);
 const neg=n=>(n>0.004?'− ':'')+R(n);
 const fm=n=>(Math.round((+n||0)*100)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const pn=el=>(+(el.value.replace(/\D/g,''))||0)/100;
@@ -358,13 +360,13 @@ function quintoUtil(key){const[y,m]=key.split('-').map(Number),fer=feriados(y);l
 function passou(key,f){const p5=today>=quintoUtil(key),p20=today>=key+'-20';return f==='d5'?p5:f==='d20'?p20:(p5&&p20)}
 function mkSnap(){return {adiant:adOf(cfg),liq:cfg.base-adOf(cfg)-cfg.outros,fixos:cfg.fixos.map(f=>({...f,fixo:true}))}}
 function saldo(key){const m=mes(key),t=(i,r)=>m.itens.filter(x=>!x.xf&&!x.sal&&(x.tipo==='r')===r).reduce((a,x)=>a+x.valor,0);return m.liq+m.adiant+t(0,true)-t(0,false)-cxNet(key)}
-function carryItem(key){const pk=addM(key,-1);if(pk<INICIO)return [];if(today<key+'-01')return [];
+function carryItem(key){const pk=addM(key,-1);if(pk<'2026-01')return [];if(today<key+'-01')return [];
  const L=Math.round(saldo(pk)*100)/100;return L>0?[{id:'c'+pk,nome:'Saldo disponível de '+MN[+pk.slice(5)-1],valor:L,cartao:false,dia:'d5',data:dateOf(key,1),tipo:'r',auto:true}]:[]}
 function markS(key){if(typeof dirty!=='undefined')dirty.snaps.add(key)}
-function mes(key){if(key<INICIO){const A0=snaps[key]&&snaps[key].adj;return{adiant:A0?A0.adiant:0,liq:A0?A0.liq:0,live:false,adj:!!A0,snap:{adiant:0,liq:0,fixos:[]},itens:[...(extras[key]||[])]}}const live=key>openKey();
+function mes(key){const pre=semModelo(key),live=!pre&&key>openKey();
  let sg=snaps[key];
- if(!live&&(!sg||!sg.fixos)){snaps[key]=Object.assign(mkSnap(),sg&&sg.adj?{adj:sg.adj}:{});sg=snaps[key];if(key===openKey())markS(key)}
- const sn=live?mkSnap():sg,A=sg&&sg.adj;
+ if(!pre&&!live&&(!sg||!sg.fixos)){snaps[key]=Object.assign(mkSnap(),sg&&sg.adj?{adj:sg.adj}:{});sg=snaps[key];if(key===openKey())markS(key)}
+ const sn=pre?{adiant:0,liq:0,fixos:[]}:live?mkSnap():sg,A=sg&&sg.adj;
  const L0=A?A.liq:sn.liq,AD0=A?A.adiant:sn.adiant,
  it0=[...sn.fixos.map(f=>({...f,data:f.cartao&&f.dv>=cfg.cartao.fech?dateOf(addM(key,-1),f.dv):dateOf(key,f.dv)})),...(extras[key]||[]),...carryItem(key)],
  r5=L0+it0.filter(i=>i.tipo==='r'&&!i.sal&&i.dia==='d5').reduce((a,i)=>a+i.valor,0)-it0.filter(i=>i.tipo!=='r'&&i.dia==='d5').reduce((a,i)=>a+i.valor,0)-cxNet(key,'d5'),
@@ -498,7 +500,7 @@ function openMonths(y){const py=Math.max(2026,y||+k.slice(0,4));
  <div class="yr"><button class="ib" ${py<=2026?'disabled':''} onclick="openMonths(${py-1})">‹</button><strong>${py}</strong><button class="ib" onclick="openMonths(${py+1})">›</button></div><div class="mg">${mm}</div></div></div>`}
 document.addEventListener('gesturestart',e=>e.preventDefault());
 document.addEventListener('touchmove',e=>{if(e.scale&&e.scale!==1)e.preventDefault()},{passive:false});
-function openAdj(){const m=mes(k),md=mkSnap(),pre=k<INICIO,mh=pre?'Antes de Outubro/2026 o modelo mensal não é aplicado: informe os valores manualmente.':'Modelo atual: 5º dia útil '+fm(md.liq)+' · Dia 20 '+fm(md.adiant);
+function openAdj(){const m=mes(k),md=mkSnap(),pre=k<INICIO,mh=pre?'Antes de Outubro/2026 o salário do modelo não é aplicado: informe os valores manualmente.':'Modelo atual: 5º dia útil '+fm(md.liq)+' · Dia 20 '+fm(md.adiant);
  $('m2').innerHTML=`<div class="ov top2" onclick="if(event.target===this)$('m2').innerHTML=''"><div class="sheet"><h3>Salário de ${lbl(k)} <button class="ib" onclick="$('m2').innerHTML=''" aria-label="Fechar">✕</button></h3>
  <div class="hint" style="margin-bottom:6px">Informe o que você realmente recebeu (ou vai receber) neste mês. Vale só para ${lbl(k)}; o modelo mensal não muda.</div>
  <label>5º dia útil (líquido)</label><input id="a_l" ${MY} value="${fm(m.liq)}" oninput="mk(this)">
@@ -809,7 +811,7 @@ function drawCfg(){const d=draft,ad=adOf(d),on=t=>cfgTab===t?' on':'';$('m1').in
 <div class="sum"><span>Total de descontos</span><b id="s_tot">${R(ad+d.outros)}</b></div>
 <div class="hint">Editar "Outros descontos" recalcula o líquido, e vice-versa. O adiantamento já entra no total de descontos.</div>
 </div></div>
-<div class="ctab${on('fix')}" data-t="fix"><div class="box cfx"><h4>Valores fixos (despesas e receitas)</h4><button class="add" onclick="openItem('cfg',0,'d5')">+ Novo valor fixo</button><div id="cfg_fx"></div></div></div>
+<div class="ctab${on('fix')}" data-t="fix"><div class="box cfx"><h4>Valores fixos (despesas e receitas)</h4><button class="add" onclick="openItem('cfg',0,'d5')">+ Novo valor fixo</button><button class="add" style="padding-top:0" onclick="openAplicarFixos()">Aplicar a meses anteriores…</button><div id="cfg_fx"></div></div></div>
 <div class="ctab${on('car')}" data-t="car"><div class="box"><h4>Cartão de crédito</h4><div class="g2"><div><label>Dia de fechamento</label><input id="c_f" ${DG} value="${d.cartao.fech}" oninput="dg(this,2)"></div><div><label>Dia de vencimento</label><input id="c_v" ${DG} value="${d.cartao.venc}" oninput="dg(this,2)"></div></div>
 <label>Limite</label><input id="c_l" ${MY} value="${fm(d.cartao.limite)}" oninput="mk(this)"></div></div>
 <div class="ctab${on('cat')}" data-t="cat"><div id="cfg_cat"></div></div>
@@ -1103,6 +1105,19 @@ function tagExcluirOk(id){cfg.tags=tagsL().filter(t=>t.id!==id);fecharM2();catGr
 function tabVer(){const e=$('ctabs'),a=e&&e.querySelector('.on');if(!a)return;const fim=a.offsetLeft+a.offsetWidth;if(fim>e.scrollLeft+e.clientWidth)e.scrollLeft=fim-e.clientWidth;else if(a.offsetLeft<e.scrollLeft)e.scrollLeft=a.offsetLeft;tabSeta()}
 function tabSeta(){const e=$('ctabs'),b=$('tsc');if(!e||!b)return;const fim=e.scrollLeft+e.clientWidth>=e.scrollWidth-2;b.hidden=e.scrollWidth<=e.clientWidth+1;b.textContent=fim?'‹':'›';b.setAttribute('aria-label',fim?'Voltar às primeiras abas':'Ver mais abas')}
 function tabRolar(){const e=$('ctabs'),fim=e.scrollLeft+e.clientWidth>=e.scrollWidth-2;e.scrollBy({left:fim?-e.scrollWidth:e.clientWidth*.7,behavior:'smooth'})}
+/* ---- Aplicar os valores fixos do modelo a meses anteriores ---- */
+function openAplicarFixos(){if(!cfg.fixos.length){toast('Não há valores fixos salvos no modelo');return}
+ const ate=addM(openKey(),-1),ms=[];for(let m='2026-01';m<=ate;m=addM(m,1))ms.push(m);
+ const rows=ms.map(m=>{const n=((snaps[m]&&snaps[m].fixos)||[]).length;return `<label class="chk" style="color:var(--tx);font-size:14px"><input type="checkbox" class="apf" value="${m}" ${n?'':'checked'}><span>${lbl(m)} <span style="color:var(--mut)">· ${n?n+(n>1?' fixos':' fixo'):'sem fixos'}</span></span></label>`}).join('');
+ catModal('Aplicar fixos a meses anteriores',`<div class="hint" style="margin:-6px 0 8px">Copia os ${cfg.fixos.length} valores fixos <b>salvos</b> no modelo para os meses marcados. Eles aparecem como "fixo" na lista, como nos demais meses. Salve antes qualquer alteração feita na lista de fixos.</div>
+ <div class="box"><label class="chk" style="color:var(--tx);font-size:14px;margin-top:0"><input type="checkbox" id="apf_t" onchange="document.querySelectorAll('.apf').forEach(x=>x.checked=this.checked)"><span><b>Marcar todos</b></span></label>${rows}</div>
+ <label class="chk" style="color:var(--tx);font-size:14px"><input type="checkbox" id="apf_s"><span>Substituir os fixos que o mês já tem</span></label>
+ <div class="hint">Sem substituir, entram só os fixos que o mês ainda não tem. Substituir descarta ajustes feitos num fixo apenas daquele mês. Lançamentos avulsos e o salário do mês não mudam.</div>
+ <button class="pri" onclick="doAplicarFixos()">Aplicar</button>`)}
+function doAplicarFixos(){const ks=[...document.querySelectorAll('.apf:checked')].map(x=>x.value),sub=$('apf_s').checked;if(!ks.length){toast('Marque ao menos um mês');return}
+ let n=0;ks.forEach(key=>{const sg=snaps[key]||{},ex=sub?[]:(sg.fixos||[]),ids=new Set(ex.map(f=>f.id)),novos=JSON.parse(JSON.stringify(cfg.fixos.filter(f=>!ids.has(f.id)))).map(f=>({...f,fixo:true}));
+  n+=novos.length;snaps[key]={adiant:0,liq:0,...sg,fixos:[...ex,...novos]};dirty.snaps.add(key)});
+ fecharM2();flush();render();toast(n+(n===1?' fixo aplicado':' fixos aplicados')+' em '+ks.length+(ks.length>1?' meses':' mês'))}
 /* ---- Item (fixo ou lançamento) ---- */
 const lbl=key=>MN[+key.slice(5)-1]+'/'+key.slice(0,4);
 const billKey=(d,card)=>{const key=d.slice(0,7);return card&&+d.slice(8,10)>=cfg.cartao.fech?addM(key,1):key};
