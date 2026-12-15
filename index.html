@@ -276,7 +276,12 @@ body .ov.top2{z-index:95}body .ov.top3{z-index:100}
 .tabw{display:flex;gap:6px;margin-bottom:10px}.tabw .seg{flex:1;min-width:0;margin:0}.tsc{flex:none;width:32px;border-radius:10px;border:1px solid var(--ln);background:var(--card);color:var(--ac);font-size:22px;line-height:1;padding:0}.tsc[hidden]{display:none}
 .seg button.dsp.on{background:var(--bads);border-color:var(--bad);color:var(--bad)}
 textarea{width:100%;padding:10px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);font:inherit;resize:vertical;display:block}
-.tgs{display:flex;flex-wrap:wrap;gap:6px}.tgs button{padding:5px 12px;border-radius:99px;border:1px solid var(--ln);background:var(--card);color:var(--mut);font-size:13px}.tgs button.on{background:var(--acs);border-color:var(--ac);color:var(--ac);font-weight:600}
+.tgc{position:relative}.tgf{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:44px;padding:5px 30px 5px 10px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);cursor:text;position:relative}
+.tgf:focus-within{border-color:var(--ac)}.tgf::after{content:"";position:absolute;right:11px;top:50%;width:6px;height:6px;border:solid var(--mut);border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg);pointer-events:none}
+#i_tg{display:contents}.tgf input{flex:1 1 90px;width:auto;min-width:90px;padding:4px 0;border:0;background:transparent;outline:none}
+.chipt{padding:3px 10px;border-radius:99px;border:1px solid var(--ac);background:var(--acs);color:var(--ac);font-size:13px;font-weight:600}.chipt i{font-style:normal;font-size:11px;margin-left:2px}
+.tgl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:8;max-height:180px;overflow:auto;background:var(--card);border:1px solid var(--ln);border-radius:12px;box-shadow:0 8px 24px #0006;padding:4px}.tgl[hidden]{display:none}
+.tgl button{display:block;width:100%;min-height:38px;padding:8px 10px;border:0;border-radius:8px;background:transparent;text-align:left;font-size:14px}.tgl button:hover{background:var(--ln)}.tgl .nova{color:var(--ac);font-weight:600}.tgl div{padding:10px;font-size:13px;color:var(--mut)}
 .cdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
 .tcol{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .catbar{display:flex;align-items:center;gap:8px;margin:0 0 10px}.catbar input{flex:1 1 60px;min-width:0;height:38px;padding:0 10px}.catbar .sbt{height:38px;white-space:nowrap;padding:0 11px}
@@ -296,6 +301,12 @@ textarea{width:100%;padding:10px;border-radius:10px;border:1px solid var(--ln);b
  .cact button[data-tip]:hover::after,.cact button[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;right:0;bottom:calc(100% + 4px);white-space:nowrap;background:var(--tx);color:var(--bg);font-size:12px;font-weight:600;padding:5px 9px;border-radius:8px;pointer-events:none;z-index:5}
  #cfg_cat .ibox,#cfg_tag .ibox{overflow:visible}
 }
+/* configurações: mesmo tamanho em todas as abas, Salvar sempre no rodapé */
+.sheet.sheet-cfg{display:flex;flex-direction:column;overflow:hidden;height:92vh;height:92dvh;max-height:92vh;max-height:92dvh}
+.sheet-cfg>h3,.sheet-cfg>.tabw,.sheet-cfg>#cfg_ft{flex:none}
+.cfgb{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--ln) transparent}
+#cfg_ft{padding-top:8px}
+@media(min-width:900px){.sheet.sheet-cfg{height:min(780px,92vh)}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 </head><body>
@@ -333,6 +344,7 @@ function inv(key){const f=cfg.cartao.fech,v=cfg.cartao.venc,close=dateOf(key,f),
   st=pg&&today>=pg.data?'paga':today>due?(!cfg.pagReal||due<cfg.pagReal?'paga':'vencida'):today>=close?'fechada':today>=prev?'aberta':'futura';return{st,close,prev,due,pg}}
 const fmtS=d=>d.slice(8,10)+'/'+d.slice(5,7);
 const INICIO='2026-10';
+const neg=n=>(n>0.004?'− ':'')+R(n);
 const fm=n=>(Math.round((+n||0)*100)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const pn=el=>(+(el.value.replace(/\D/g,''))||0)/100;
 const pi=el=>parseInt(el.value.replace(/\D/g,''))||0;
@@ -458,7 +470,7 @@ function draw(){const m=mes(k),[y,mo]=k.split('-').map(Number);
  $('app').innerHTML=`<div class="cbar" id="cbar"><div class="cin"><div class="cm"><button onclick="shift(-1)" aria-label="Mês anterior">‹</button><div onclick="openMonths()"><strong>${MN[mo-1]} ${y}</strong><span class="badge ${I.st}">${LB}</span></div><button onclick="shift(1)" aria-label="Próximo mês">›</button></div><div class="cs ${LV<0?'neg':''}" role="button" tabindex="0" title="Alternar entre Geral e Proporcional" onclick="setLm(${lm?0:1},event)"><small><span class="lgd">${LL}</span><span class="lsh">Saldo</span> (<span class="lgd">${lm?'Proporcional':'Geral'}</span><span class="lsh">${lm?'Prop.':'Geral'}</span>)</small><b>${R(Math.abs(LV))}</b></div><div class="chips">${[['d5','5º dia útil'],['d20','Dia 20'],['all','Total geral']].map(([v,l])=>`<button class="${flt===v?'on':''}" onclick="flt='${v}';render()">${l}</button>`).join('')}</div></div></div><div class="top"><div class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="36" height="36"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16a883"/><stop offset="1" stop-color="#0a5c48"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/><circle cx="256" cy="256" r="150" fill="#fff"/><circle cx="256" cy="256" r="118" fill="none" stroke="#8fe3c6" stroke-width="10"/><path d="M190 262L240 312L330 206" fill="none" stroke="#0f8b6d" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Meu Controle<br><b>Financeiro</b></span></div><div><button class="ib" onclick="toggleHide()" aria-label="Ocultar valores" title="Ocultar valores">${hide?EYE_OFF:EYE}</button> <button class="ib" onclick="toggleTheme()" aria-label="Tema" title="Tema">◐</button> <button class="ib sb" onclick="openImp()" aria-label="A validar" title="A validar">${INBOX}${impN()?'<span class="csel">'+impN()+'</span>':''}</button> <button class="ib" onclick="openCfg()" aria-label="Configurações gerais" title="Configurações gerais">⚙</button></div></div>
  <div class="nav"><button onclick="shift(-1)" ${k<='2026-01'?'disabled style="opacity:.3"':''}>‹</button><div onclick="openMonths()" style="cursor:pointer" aria-label="Escolher mês"><strong>${MN[mo-1]} ${y}</strong><span class="badge ${I.st}">${LB}</span></div><button onclick="shift(1)">›</button></div>
  <div class="chips">${[['d5','5º dia útil'],['d20','Dia 20'],['all','Total geral']].map(([v,l])=>`<button class="${flt===v?'on':''}" onclick="flt='${v}';render()">${l}</button>`).join('')}</div>
- <div class="kpis${flt==='d20'?' k3':''}"><div class="kpi lim ${LV<0?'neg':''}"><div class="lm"><button class="${lm?'':'on'}" onclick="setLm(0,event)">Geral</button><button class="${lm?'on':''}" onclick="setLm(1,event)">Proporcional</button></div><small>${LL}</small><b>${R(Math.abs(LV))}</b><div class="bar"><i style="width:${LP}%"></i></div></div><div class="kpi rc rck" onclick="togPop(event)"><small><span class="ar in">${ARU}</span>Receitas ⓘ</small><b class="in">${R(rec)}</b><div class="pop" onclick="event.stopPropagation()"><div class="pr"><span>${flt==='d20'?'Adiantamento':'Salário'}${sfx}</span><span>${R(base)}</span></div><div class="pr"><span>Receitas${sfx}</span><span class="in">+ ${R(ext-au-xfv)}</span></div>${au?`<div class="pr"><span>Saldo disponível do mês anterior</span><span class="in">+ ${R(au)}</span></div>`:''}${xfv?`<div class="pr"><span>Saldo disponível do 5º dia útil</span><span class="in">+ ${R(xfv)}</span></div>`:''}${cxm?`<div class="pr"><span>Caixinha · efeito no mês</span><span class="bl">${cxm>0?'−':'+'} ${R(Math.abs(cxm))}</span></div>`:''}${cxS('r',flt)?`<div class="pr sub"><span>Resgatado da Caixinha</span><span>+ ${R(cxS('r',flt))}</span></div>`:''}${cxS('g',flt)?`<div class="pr sub"><span>Guardado na Caixinha</span><span>− ${R(cxS('g',flt))}</span></div>`:''}<div class="pr tt"><span>Total</span><span>${R(rec)}</span></div></div></div><div class="kpi rc dsk" onclick="togPop(event)"><small><span class="ar dn">${ARD}</span>Despesas ⓘ</small><b class="dn">${R(gas)}</b><div class="pop" onclick="event.stopPropagation()"><div class="pr"><span>Cartão de crédito${sfx}</span><span class="pu">${R(fat)}</span></div><div class="pr"><span>Pix/Débito${sfx}</span><span>${R(avu)}</span></div><div class="pr tt"><span>Total</span><span>${R(gas)}</span></div></div></div>${flt==='d20'?'':`<div class="kpi cck"><small><span class="ar cci">${CARD}</span><span class="lgd">Cartão de crédito</span><span class="lsh">Cartão</span></small><b class="pu">${R(fat)}</b></div>`}<div class="kpi cxk2" onclick="openCx()"><small><span class="ar bl">${SAFE14}</span>Caixinha</small><b>${R(cxV)}</b></div></div>
+ <div class="kpis${flt==='d20'?' k3':''}"><div class="kpi lim ${LV<0?'neg':''}"><div class="lm"><button class="${lm?'':'on'}" onclick="setLm(0,event)">Geral</button><button class="${lm?'on':''}" onclick="setLm(1,event)">Proporcional</button></div><small>${LL}</small><b>${R(Math.abs(LV))}</b><div class="bar"><i style="width:${LP}%"></i></div></div><div class="kpi rc rck" onclick="togPop(event)"><small><span class="ar in">${ARU}</span>Receitas ⓘ</small><b class="in">${R(rec)}</b><div class="pop" onclick="event.stopPropagation()"><div class="pr"><span>${flt==='d20'?'Adiantamento':'Salário'}${sfx}</span><span>${R(base)}</span></div><div class="pr"><span>Receitas${sfx}</span><span class="in">+ ${R(ext-au-xfv)}</span></div>${au?`<div class="pr"><span>Saldo disponível do mês anterior</span><span class="in">+ ${R(au)}</span></div>`:''}${xfv?`<div class="pr"><span>Saldo disponível do 5º dia útil</span><span class="in">+ ${R(xfv)}</span></div>`:''}${cxm?`<div class="pr"><span>Caixinha · efeito no mês</span><span class="bl">${cxm>0?'−':'+'} ${R(Math.abs(cxm))}</span></div>`:''}${cxS('r',flt)?`<div class="pr sub"><span>Resgatado da Caixinha</span><span>+ ${R(cxS('r',flt))}</span></div>`:''}${cxS('g',flt)?`<div class="pr sub"><span>Guardado na Caixinha</span><span>− ${R(cxS('g',flt))}</span></div>`:''}<div class="pr tt"><span>Total</span><span>${R(rec)}</span></div></div></div><div class="kpi rc dsk" onclick="togPop(event)"><small><span class="ar dn">${ARD}</span>Despesas ⓘ</small><b class="dn">${neg(gas)}</b><div class="pop" onclick="event.stopPropagation()"><div class="pr"><span>Cartão de crédito${sfx}</span><span class="pu">${neg(fat)}</span></div><div class="pr"><span>Pix/Débito${sfx}</span><span class="dn">${neg(avu)}</span></div><div class="pr tt"><span>Total</span><span>${neg(gas)}</span></div></div></div>${flt==='d20'?'':`<div class="kpi cck"><small><span class="ar cci">${CARD}</span><span class="lgd">Cartão de crédito</span><span class="lsh">Cartão</span></small><b class="pu">${R(fat)}</b></div>`}<div class="kpi cxk2" onclick="openCx()"><small><span class="ar bl">${SAFE14}</span>Caixinha</small><b>${R(cxV)}</b></div></div>
  ${gv?GTB+GF.html:TB+body}
  <div class="leg"><div class="lg"><span>${CARD} Cartão</span><span><span class="dn li">${ARD}</span> Pix/Débito</span><span><span class="in li">${ARU}</span> Receita</span></div></div>`;updCb();fitK();
  const c=$('car');if(c){c.onpointerdown=carDown;const t=$('trk');t.style.transition='none';t.style.transform='translateX('+(-pg*100)+'%)';fit();requestAnimationFrame(()=>{t.style.transition='';fit()})}}
@@ -788,10 +800,10 @@ function openCfg(){draft=JSON.parse(JSON.stringify(cfg));cfgTab='mod';cfgPg=1;ca
 let cfgTab='mod',cfgPg=1,cfgPP=(()=>{try{const v=+localStorage.getItem('prumo_fx_pp');return IMP_PPS.includes(v)?v:5}catch(e){return 5}})();
 const CFG_T=[['mod','Modelo mensal','Modelo'],['fix','Valores fixos','Fixos'],['car','Cartão de crédito','Cartão'],['cat','Categorias','Categorias'],['tag','Tags','Tags'],['ger','Conta e segurança','Conta'],['imp','Importar dados','Importar']];
 const CFG_AUTO=['cat','tag','imp']; // abas que salvam sozinhas
-function cfgAba(t){cfgTab=t;$('cfg_ft').hidden=CFG_AUTO.includes(t);document.querySelectorAll('.ctabs button,.ctab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));tabVer()}
+function cfgAba(t){cfgTab=t;$('cfg_ft').hidden=CFG_AUTO.includes(t);document.querySelectorAll('.ctabs button,.ctab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));const b=document.querySelector('.cfgb');if(b)b.scrollTop=0;tabVer()}
 function drawCfg(){const d=draft,ad=adOf(d),on=t=>cfgTab===t?' on':'';$('m1').innerHTML=`<div class="ov" onclick="if(event.target===this)closeCfg()"><div class="sheet sheet-cfg"><h3>Configurações gerais <button class="ib" onclick="closeCfg()" aria-label="Fechar">✕</button></h3>
 <div class="tabw"><div class="seg ctabs" id="ctabs" onscroll="tabSeta()">${CFG_T.map(([v,l,c])=>`<button class="${on(v)}" data-t="${v}" onclick="cfgAba('${v}')"><span class="tl">${l}</span><span class="ts">${c}</span></button>`).join('')}</div><button class="tsc" id="tsc" onclick="tabRolar()" hidden>›</button></div>
-<div class="ctab${on('mod')}" data-t="mod"><div class="box"><h4>Salário</h4><label>Salário base</label><input id="s_base" ${MY} value="${fm(d.base)}" oninput="mk(this);sal()">
+<div class="cfgb"><div class="ctab${on('mod')}" data-t="mod"><div class="box"><h4>Salário</h4><label>Salário base</label><input id="s_base" ${MY} value="${fm(d.base)}" oninput="mk(this);sal()">
 <div class="g2"><div><label>Adiantamento (dia 20) %</label><input id="s_pct" ${DG} value="${d.pct}" oninput="dg(this,3);sal()"></div><div><label>Adiantamento R$</label><input id="s_ad" disabled value="${fm(ad)}"></div></div>
 <div class="g2"><div><label>Outros descontos</label><input id="s_out" ${MY} value="${fm(d.outros)}" oninput="mk(this);sal()"></div><div><label>Líquido 5º dia útil</label><input id="s_liq" ${MY} value="${fm(Math.max(0,d.base-ad-d.outros))}" oninput="mk(this);sal('liq')"></div></div>
 <div class="sum"><span>Total de descontos</span><b id="s_tot">${R(ad+d.outros)}</b></div>
@@ -808,7 +820,7 @@ function drawCfg(){const d=draft,ad=adOf(d),on=t=>cfgTab===t?' on':'';$('m1').in
 <div class="ctab${on('imp')}" data-t="imp"><div class="box"><h4>Importar dados</h4><div class="hint" style="margin:0 0 10px">Traga de uma vez despesas (cartão ou Pix/Débito), receitas e movimentações da caixinha. Baixe a planilha modelo, preencha e envie. Você confere tudo antes de gravar.</div>
 <a class="sbt" href="modelo-importacao.xlsx" download style="display:inline-flex;align-items:center;gap:7px;text-decoration:none">${catSvg('__dl',16)}Baixar planilha modelo</a>
 <input id="arq_f" type="file" accept=".xlsx" hidden onchange="arqLer(this)"><button class="pri" id="arq_b" onclick="$('arq_f').click()">Importar planilha</button><div class="hint" id="arq_msg" role="status"></div></div></div>
-<div id="cfg_ft" ${CFG_AUTO.includes(cfgTab)?'hidden':''}><label class="chk" style="color:var(--tx);font-size:14px;margin:4px 2px 0"><input id="c_ap" type="checkbox" ${(d._ap===undefined?startedMonths().some(emptyM):d._ap)?'checked':''}><span>Ao salvar, escolher meses já iniciados para refazer com este modelo</span></label>
+</div><div id="cfg_ft" ${CFG_AUTO.includes(cfgTab)?'hidden':''}><label class="chk" style="color:var(--tx);font-size:14px;margin:4px 2px 0"><input id="c_ap" type="checkbox" ${(d._ap===undefined?startedMonths().some(emptyM):d._ap)?'checked':''}><span>Ao salvar, escolher meses já iniciados para refazer com este modelo</span></label>
 <button class="pri" onclick="saveCfg()">Salvar</button></div></div></div>`;cfgFx();catTab();tagTab();tabVer()}
 /* Valores fixos: paginação igual à da tela "A validar" */
 function cfgFx(){const el=$('cfg_fx');if(!el||!draft)return;const L=draft.fixos,np=Math.max(1,Math.ceil(L.length/cfgPP));cfgPg=Math.min(Math.max(1,cfgPg),np);
@@ -877,6 +889,20 @@ function arqLinha(o,caixa){const e={aba:o.aba,linha:o.linha,cx:caixa},erro=m=>Ob
  if(Math.round(e.valor*100)<e.n)return erro('Valor pequeno demais para '+e.n+' parcelas');
  return e}
 /* lançamentos que uma linha gera (mesma regra da tela Novo lançamento) */
+/* categoria informada na planilha: usa a do sistema (sem alterá-la) ou marca para criar */
+function arqCategoria(e,texto){if(!texto||e.erro)return e;if(!temCols){e.nota='Categoria ignorada: execute o categorias.sql';return e}
+ const p=String(texto).split(/[>›]/).map(x=>arqTxt(x).slice(0,40)).filter(Boolean),tipo=e.tp==='r'?'r':'d',L=cats().filter(c=>c.tipo===tipo),igual=(c,n)=>norm(c.nome)===norm(n),erro=m=>Object.assign(e,{erro:m});
+ if(!p.length)return e;if(p.length>2)return erro('Categoria: use no máximo Categoria > Subcategoria');
+ let c;
+ if(p.length===2){const pai=L.find(x=>!x.pai&&igual(x,p[0]));if(pai&&pai.arq)return erro('Categoria arquivada: restaure ou use outra');c=pai&&L.find(x=>x.pai===pai.id&&igual(x,p[1]))}
+ else{c=L.find(x=>!x.pai&&igual(x,p[0]));
+  if(!c){const s=L.filter(x=>x.pai&&igual(x,p[0]));if(s.length>1)return erro('Há subcategorias com esse nome: informe Categoria > Subcategoria');c=s[0]}}
+ if(c){if(c.arq)return erro('Categoria arquivada: restaure ou use outra');e.catId=c.id}else e.catNova={tipo,p};
+ return e}
+/* cria o que faltar (categoria e subcategoria) e devolve o id */
+function arqCriarCat({tipo,p}){let pai=0;for(const nome of p){let c=cats().find(x=>x.tipo===tipo&&(x.pai||0)===pai&&norm(x.nome)===norm(nome));
+  if(!c){c={id:++uid,tipo,nome,...(pai?{pai}:{cor:CAT_CORES[cats().filter(x=>!x.pai).length%CAT_CORES.length],icone:'tag'})};cfg.categorias=[...cats(),c];dirty.cfg=true}
+  pai=c.id}return pai}
 function arqItens(e){const o={nome:e.nome,valor:e.valor,cartao:e.tp==='c',dia:e.dia,tipo:e.tp==='r'?'r':undefined},base=billKey(e.data,o.cartao);
  if(e.n<2)return [{key:base,it:{...o,data:e.data}}];
  const c=Math.round(e.valor*100),b=Math.floor(c/e.n);
@@ -906,7 +932,7 @@ async function arqLer(input){const f=input.files[0],msg=t=>{const m=$('arq_msg')
   try{await wb.xlsx.load(await f.arrayBuffer())}catch(e){throw new Error('o arquivo não é uma planilha .xlsx válida.')}
   const L=arqAba(wb,'lancamentos',['tipo','data','descricao','valor']),C=arqAba(wb,'caixinha',['movimento','data','valor']);
   if(!L&&!C)throw new Error('não encontrei as abas "Lançamentos" e "Caixinha". Use a planilha modelo.');
-  arqLinhas=[...(L||[]).map(o=>arqLinha(o,false)),...(C||[]).map(o=>arqLinha(o,true))];
+  arqLinhas=[...(L||[]).map(o=>arqCategoria(arqLinha(o,false),String(o.categoria??'').trim())),...(C||[]).map(o=>arqLinha(o,true))];
   if(!arqLinhas.length)throw new Error('a planilha está sem lançamentos preenchidos.');
   if(arqLinhas.reduce((a,e)=>a+(e.erro?0:e.n||1),0)>ARQ_MAX)throw new Error('o arquivo passa de '+ARQ_MAX+' lançamentos (contando parcelas). Divida em partes.');
   arqDup=false;msg('');arqDraw()}
@@ -917,7 +943,7 @@ function arqRow(e){const cls=e.cx?'cxr':({c:'cc',d:'dsp',r:'rec'})[e.tp]||'dsp',
  if(e.erro)return `<div class="row dsp" style="cursor:default"><div class="ic">!</div><div class="n"><div>Aba ${esc(e.aba)}, linha ${e.linha}</div><span class="itg">${e.erro}</span></div></div>`;
  const tipo=e.cx?({g:'Guardar',r:'Resgatar',i:'Só informar'})[e.tp]+' · caixinha':({c:'Cartão',d:'Pix/Débito',r:'Receita'})[e.tp],
   quando=e.cx?(e.tp==='i'?'':' · '+(e.dia==='d20'?'dia 20':'5º dia útil')):' · entra em '+lbl(billKey(e.data,e.tp==='c'))+(e.n>1?' · '+e.n+'x':'');
- return `<div class="row ${cls}" ${fora}><div class="ic">${ic}</div><div class="n"><div>${esc(e.nome||tipo)}</div><small>${tipo} · ${fmtD(e.data)}${quando}</small>${e.aviso?`<span class="itg">${e.st==='ok'?'':'Não será importado · '}${e.aviso}</span>`:''}</div><b class="${e.cx?'bl':e.tp==='r'?'in':'dn'}">${R(e.valor)}</b></div>`}
+ return `<div class="row ${cls}" ${fora}><div class="ic">${ic}</div><div class="n"><div>${esc(e.nome||tipo)}</div><small>${tipo} · ${fmtD(e.data)}${quando}${e.catId?' · '+esc(catNome(e.catId)):e.catNova?' · '+esc(e.catNova.p.join(' › '))+' (nova categoria)':''}</small>${e.nota?`<span class="itg">${e.nota}</span>`:''}${e.aviso?`<span class="itg">${e.st==='ok'?'':'Não será importado · '}${e.aviso}</span>`:''}</div><b class="${e.cx?'bl':e.tp==='r'?'in':'dn'}">${R(e.valor)}</b></div>`}
 function arqDraw(){arqPlano();const n=arqQtd(),err=arqLinhas.filter(e=>e.st==='erro').length,rep=arqLinhas.filter(e=>!e.erro&&e.aviso.includes('existe')).length,
   ord={erro:0,dup:1,ok:2},L=[...arqLinhas].sort((a,b)=>ord[a.st]-ord[b.st]),sh=document.querySelector('#arqx .sheet'),top=sh?sh.scrollTop:0;
  $('m2').innerHTML=`<div class="ov top2" id="arqx" onclick="if(event.target===this)$('m2').innerHTML=''"><div class="sheet"><h3>Conferir importação <button class="ib" onclick="$('m2').innerHTML=''" aria-label="Fechar">✕</button></h3>
@@ -929,7 +955,8 @@ function arqDraw(){arqPlano();const n=arqQtd(),err=arqLinhas.filter(e=>e.st==='e
 function arqConfirmar(){arqPlano();const L=arqLinhas.filter(e=>e.st==='ok'),n=arqQtd();arqLinhas=[];if(!n)return;
  L.forEach(e=>{if(e.cx){cx.push({id:++uid,tipo:e.tp,valor:e.valor,data:e.data,nome:e.nome,dia:e.dia});markC();return}
   const gid=e.n>1?e.gid||'g'+(++uid):'';
-  e.add.forEach(x=>put(x.key,{id:++uid,...x.it,...(gid?{gid}:{})}))});
+  const cat=e.catNova?arqCriarCat(e.catNova):e.catId;
+  e.add.forEach(x=>put(x.key,{id:++uid,...x.it,...(gid?{gid}:{}),...(cat?{cat}:{})}))});
  $('m2').innerHTML='';flush();render();const t=n+(n===1?' item importado':' itens importados'),m=$('arq_msg');if(m)m.textContent=t+'.';toast(t)}
 /* ---- Categorias (centro de custo) e tags ----
    Ficam no cfg (tabela config). Cada lançamento guarda cat (id), tags (ids) e obs. */
@@ -950,18 +977,39 @@ const catRot=i=>{const c=catGet(i.cat);return (c?` · <i class="cdot" style="bac
 const SQL_AVISO='<div class="hint" style="color:var(--wr);margin:0 0 10px">Para vincular categorias, tags e observações aos lançamentos, execute o arquivo <b>categorias.sql</b> no Supabase e recarregue a página.</div>';
 
 /* campos no formulário de lançamento */
-function catCampos(it,fx){if(!temCols&&!fx)return '';const sel=it.tags||[];
+function catCampos(it,fx){if(!temCols&&!fx)return '';tagSel=(it.tags||[]).filter(id=>tagsL().some(t=>t.id===id));
  return `<label for="i_cat">Categoria</label><select id="i_cat"></select>
- <label>Tags</label><div class="tgs" id="i_tg">${tagsL().length?[...tagsL()].sort(porNome).map(t=>`<button type="button" data-id="${t.id}" class="${sel.includes(t.id)?'on':''}" aria-pressed="${sel.includes(t.id)}" onclick="this.setAttribute('aria-pressed',this.classList.toggle('on'))">${esc(t.nome)}</button>`).join(''):'<span class="hint" style="margin:0">Crie tags em Configurações &gt; Tags.</span>'}</div>
+ <label for="i_tag">Tags</label><div class="tgc"><div class="tgf" onclick="$('i_tag').focus()"><span id="i_tg"></span><input id="i_tag" autocomplete="off" maxlength="30" role="combobox" aria-expanded="false" aria-controls="i_tgl" onfocus="tagAbrir()" onclick="tagAbrir()" oninput="tagAbrir()" onkeydown="tagTecla(event)" onblur="tagFechar()"></div><div class="tgl" id="i_tgl" role="listbox" onmousedown="event.preventDefault()" hidden></div></div>
  <label for="i_obs">Observações</label><textarea id="i_obs" rows="3" maxlength="500" placeholder="Opcional">${esc(it.obs||'')}</textarea>`}
+let tagSel=[];
+const tagAchar=n=>tagsL().find(t=>norm(t.nome)===norm(n));
+/* escolhidas, exibidas dentro do campo */
+function tagChips(){const el=$('i_tg');if(!el)return;el.innerHTML=tagSel.map(id=>tagsL().find(t=>t.id===id)).filter(Boolean).map(t=>`<button type="button" class="chipt" aria-label="Remover tag ${esc(t.nome)}" onclick="event.stopPropagation();tagTirar(${t.id})">${esc(t.nome)} <i>✕</i></button>`).join('');$('i_tag').placeholder=tagSel.length?'':'Selecione ou digite'}
+function tagAbrir(){const l=$('i_tgl'),i=$('i_tag');if(!l)return;const txt=arqTxt(i.value),q=norm(txt),L=[...tagsL()].sort(porNome).filter(t=>!tagSel.includes(t.id)&&norm(t.nome).includes(q));
+ l.innerHTML=L.map(t=>`<button type="button" role="option" onclick="tagPor(${t.id})">${esc(t.nome)}</button>`).join('')+(txt&&!tagAchar(txt)?`<button type="button" role="option" class="nova" onclick="tagCriar()">Tag não existe. Criar nova tag "${esc(txt)}".</button>`:'')
+  ||`<div>${txt?'Tag já selecionada':tagsL().length?'Todas as tags já foram selecionadas':'Digite para criar a primeira tag'}</div>`;
+ l.hidden=false;i.setAttribute('aria-expanded',true)}
+function tagFechar(){const l=$('i_tgl');if(!l)return;l.hidden=true;$('i_tag').setAttribute('aria-expanded',false)}
+function tagPor(id){if(!tagSel.includes(id))tagSel.push(id);$('i_tag').value='';tagChips();tagAbrir()}
+function tagTirar(id){tagSel=tagSel.filter(x=>x!==id);tagChips();if(!$('i_tgl').hidden)tagAbrir()}
+/* cria a tag (ou reaproveita a de mesmo nome) e devolve o id */
+function tagNova(nome){const t=tagAchar(nome);if(t)return t.id;const id=++uid;cfg.tags=[...tagsL(),{id,nome:nome.slice(0,30)}];dirty.cfg=true;flush();tagList();return id}
+function tagCriar(){const n=arqTxt($('i_tag').value);if(!n)return;tagPor(tagNova(n));toast('Tag criada')}
+function tagTecla(e){const i=$('i_tag');
+ if(e.key==='Enter'){e.preventDefault();const n=arqTxt(i.value);if(!n)return;const t=tagAchar(n)||tagsL().find(t=>!tagSel.includes(t.id)&&norm(t.nome).includes(norm(n)));t?tagPor(t.id):tagCriar()}
+ else if(e.key==='Backspace'&&!i.value&&tagSel.length)tagTirar(tagSel[tagSel.length-1]);
+ else if(e.key==='Escape')tagFechar()}
 /* arquivadas só aparecem no lançamento que já as usa */
 function catOpts(t,sel){const s=$('i_cat');if(!s)return;const L=cats().filter(c=>c.tipo===t&&(!c.arq||c.id===sel)).sort(porNome),
   op=(c,txt)=>`<option value="${c.id}">${esc(txt)}${c.arq?' (arquivada)':''}</option>`,out=['<option value="">Sem categoria</option>'];
  L.filter(c=>!c.pai).forEach(p=>{out.push(op(p,p.nome));L.filter(c=>c.pai===p.id).forEach(x=>out.push(op(x,'   — '+x.nome)))});
  L.filter(c=>c.pai&&!L.some(p=>p.id===c.pai)).forEach(x=>out.push(op(x,catNome(x.id))));
  s.innerHTML=out.join('');s.value=L.some(c=>c.id===sel)?sel:''}
-function catLer(){if(!$('i_cat'))return {};const tags=[...document.querySelectorAll('#i_tg .on')].map(b=>+b.dataset.id),obs=$('i_obs').value.trim().slice(0,500);
- return {cat:+$('i_cat').value||undefined,tags:tags.length?tags:undefined,obs:obs||undefined}}
+function catLer(){if(!$('i_cat'))return {};
+ /* texto digitado e não confirmado também vale, para não se perder ao salvar */
+ const resto=arqTxt($('i_tag').value);if(resto){const id=tagNova(resto);if(!tagSel.includes(id))tagSel.push(id);$('i_tag').value=''}
+ const obs=$('i_obs').value.trim().slice(0,500);
+ return {cat:+$('i_cat').value||undefined,tags:tagSel.length?[...tagSel]:undefined,obs:obs||undefined}}
 
 /* rodapé de paginação (igual às demais listas) */
 let catTipo='d',catArq=false,catQ='',catPg=1,tagPg=1,catPP=(()=>{try{const v=+localStorage.getItem('prumo_cat_pp');return IMP_PPS.includes(v)?v:5}catch(e){return 5}})(),catEd=null;
@@ -1102,7 +1150,7 @@ function parcList(pi,it){let h='';for(let p=1;p<=it.parc.n;p++){const g=pi.G[p],
 function togParc(h){const l=$('i_pl'),o=l.hidden;l.hidden=!o;h.setAttribute('aria-expanded',o);h.querySelector('.chev').classList.toggle('o',o)}
 function setT(t){$('i_t').value=t;const r=t==='r';$('t_d').classList.toggle('on',!r);$('t_r').classList.toggle('on',r);
  $('w_c').style.display=r?'none':'';const wp=$('w_p');if(wp){wp.style.display=r?'none':'';if(r)$('i_p').checked=false}
- if(r)$('i_c').checked=false;catOpts(r?'r':'d',+($('i_cat')&&$('i_cat').value)||ctx.it.cat);$('i_n').placeholder=r?'Ex.: Aluguel recebido':'Ex.: Condomínio';$('l_d').textContent=r?'Entra no':'Dia do mês';const ws=$('w_s');if(ws){ws.style.display=r?'':'none';if(!r){$('i_sl').checked=false;$('i_sa').checked=false;setSal()}}upd()}
+ if(r)$('i_c').checked=false;tagChips();catOpts(r?'r':'d',+($('i_cat')&&$('i_cat').value)||ctx.it.cat);$('i_n').placeholder=r?'Ex.: Aluguel recebido':'Ex.: Condomínio';$('l_d').textContent=r?'Entra no':'Dia do mês';const ws=$('w_s');if(ws){ws.style.display=r?'':'none';if(!r){$('i_sl').checked=false;$('i_sa').checked=false;setSal()}}upd()}
 /* Pagamento Mensal / Adiantamento: marcar trava o nome; desmarcar devolve o nome original */
 function setSal(c){const a=$('i_sl'),b=$('i_sa'),n=$('i_n');if(!a)return;
  if(c==='liq'&&a.checked)b.checked=false;if(c==='adiant'&&b.checked)a.checked=false;
