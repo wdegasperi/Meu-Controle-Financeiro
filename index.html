@@ -1195,13 +1195,18 @@ function upd(){const c=$('i_c').checked,sl=$('i_sl'),so=sl?(sl.checked?'liq':$('
  const p=$('i_p');if(p){const n=+$('i_pn').value;$('i_pn').disabled=!p.checked;if(p.checked&&n>=2)h+=n+'x de '+R(pn($('i_v'))/n)+', nos meses seguintes.'}
  $('i_h').textContent=h;pfUI()}
 function pfForm(it){const k0=it.pf||impFatKey(it.data);
- return `<div id="w_pf"><label class="chk" style="color:var(--tx);font-size:14px"><input id="i_pf" type="checkbox" ${it.pf?'checked':''} onchange="if(this.checked&&!$('i_n').value.trim())$('i_n').value='Pagamento de fatura';upd()"><span>Pagamento de fatura</span></label>
- <div id="pf_box"><label>Fatura</label><select id="i_pfk" onchange="upd()">${[addM(k0,-1),k0,addM(k0,1)].map(x=>`<option value="${x}" ${x===k0?'selected':''}>${lbl(x)} · vence ${fmtS(inv(x).due)}</option>`).join('')}</select>
- <label class="chk" style="color:var(--tx);font-size:14px"><input id="i_pfp" type="checkbox" ${it.pfp?'checked':''} onchange="upd()"><span>Parcelamento de fatura</span></label>
- <div class="g2" id="pf_par"><div><label>Valor parcelado</label><input id="i_pfv" ${MY} value="${it.pfp?fm(it.pfp):''}" oninput="mk(this);upd()"></div><div><label>Quantas vezes</label><input id="i_pfn" ${DG} value="${it.pfn||2}" oninput="dg(this,2);upd()"></div></div>
+ return `<div id="w_pf"><label class="chk" style="color:var(--tx);font-size:14px"><input id="i_pf" type="checkbox" ${it.pf?'checked':''} onchange="if(this.checked&&!$('i_n').value.trim())$('i_n').value='Pagamento de fatura';pfCalc();upd()"><span>Pagamento de fatura</span></label>
+ <div id="pf_box"><label>Fatura</label><select id="i_pfk" onchange="pfCalc();upd()">${[addM(k0,-1),k0,addM(k0,1)].map(x=>`<option value="${x}" ${x===k0?'selected':''}>${lbl(x)} · vence ${fmtS(inv(x).due)}</option>`).join('')}</select>
+ <label class="chk" style="color:var(--tx);font-size:14px"><input id="i_pfp" type="checkbox" ${it.pfp?'checked':''} onchange="pfCalc();upd()"><span>Parcelamento de fatura</span></label>
+ <div class="g2" id="pf_par"><div><label>Valor parcelado</label><input id="i_pfv" ${MY} value="${it.pfp?fm(it.pfp):''}" oninput="mk(this);pfCalc();upd()"></div><div><label>Quantas vezes</label><input id="i_pfn" ${DG} value="${it.pfn||2}" oninput="dg(this,2);upd()"></div></div>
  <div class="hint" id="pf_h"></div></div></div>`}
 /* total da fatura antes de qualquer parcelamento deste pagamento */
 const pfBruto=(f,id)=>mes(f).itens.filter(i=>i.cartao&&i.tipo!=='r'&&!(i.vp&&i.pfId===id&&i.valor<0)).reduce((a,i)=>a+i.valor,0);
+/* valor pago = fatura − outros pagamentos dela − valor parcelado */
+function pfCalc(){const el=$('i_v'),f=$('i_pfk').value,v=$('i_pf').checked&&$('i_pfp').checked?pn($('i_pfv')):0;
+ const resto=pfBruto(f,ctx.id)-pfAll().filter(e=>e.pf===f&&e.id!==ctx.id).reduce((a,e)=>a+e.valor,0);
+ if(v>0&&resto>v){if(ctx.v0===undefined)ctx.v0=el.value;el.value=fm(Math.round((resto-v)*100)/100)}
+ else if(ctx.v0!==undefined){el.value=ctx.v0;ctx.v0=undefined}}
 function pfUI(){const c=$('i_pf');if(!c)return;const r=$('i_t').value==='r',on=c.checked&&!r;$('w_pf').style.display=r?'none':'';$('pf_box').style.display=on?'':'none';
  ['w_c','w_p'].forEach(x=>{const e=$(x);if(e)e.style.display=on||(x==='w_p'&&r)?'none':''});if(!on)return;$('i_c').checked=false;
  const p=$('i_pfp').checked,b=pfBruto($('i_pfk').value,ctx.id),v=p?pn($('i_pfv')):0,n=+$('i_pfn').value;$('pf_par').style.display=p?'':'none';
