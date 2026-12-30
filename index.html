@@ -364,8 +364,9 @@ const mDif=(a,b)=>(+a.slice(0,4)*12+ +a.slice(5))-(+b.slice(0,4)*12+ +b.slice(5)
 const pfAll=()=>Object.values(extras).flat().filter(i=>i.pf&&i.tipo!=='r');
 /* parcelamento de fatura: crédito na fatura paga e parcelas nas seguintes (calculados a partir do pagamento) */
 function pfVirt(key){const out=[];for(const e of pfAll()){const P=Math.round((e.pfp||0)*100),N=e.pfn||0;if(!P||!N)continue;const j=mDif(key,e.pf);if(j<1||j>N)continue;
- const b=Math.floor(P/N),c=j===1?P-b*(N-1):b;
- out.push({id:'v'+e.id+'-'+j,pfId:e.id,vp:true,cartao:true,dia:'d5',valor:c/100,data:addMD(e.data,j),nome:'Parcelamento de fatura '+j+'/'+N})}return out}
+ const J=Math.round((e.pfj||0)*100),b=Math.floor(P/N),c=J||(j===1?P-b*(N-1):b),d=new Date(e.data.slice(0,10)+'T12:00:00'),mn=d.toLocaleDateString('pt-BR',{month:'long'}),
+ inf='Parcelado '+R(P/100)+(J?' · total '+R(J*N/100)+' · juros '+R((J*N-P)/100):'');
+ out.push({id:'v'+e.id+'-'+j,pfId:e.id,vp:true,cartao:true,dia:'d5',valor:c/100,data:addMD(e.data,j-1),j,N,inf,nome:'Parcelamento de Fatura ('+d.getDate()+'/'+mn[0].toUpperCase()+mn.slice(1)+') - '+j+'/'+N})}return out}
 /* "Pagamento recebido": aparece na fatura seguinte à que foi paga */
 const pfRec=key=>pfAll().filter(e=>addM(e.pf,1)===key&&vis(e)).map(e=>({id:e.id,pfRec:true,valor:e.valor,data:e.data}));
 const pfPago=key=>{const L=pfAll().filter(e=>e.pf===key);return L.length?L.reduce((a,e)=>a+e.valor,0):null};
@@ -378,6 +379,9 @@ function migrarPf(){if(cfg.pfMig)return;const end=openKey();
   const v=Math.round((I.pg?I.pg.valor:fatTot(key))*100)/100,data=I.pg?I.pg.data:I.due;if(!(v>0))continue;
   put(billKey(data,false),{id:++uid,nome:'Pagamento de fatura',valor:v,cartao:false,dia:impDia(data),data,pf:key,pfa:true});pfSync(key)}
  cfg.pfMig=true;dirty.cfg=true}
+const pfNome=i=>i.cartao&&!i.vp&&/parcelamento d[ea] fatura/i.test(i.nome||'');
+function pfJunta(lista,virt){const reais=lista.filter(pfNome),usado=new Set();reais.forEach(i=>i.inf=undefined);
+ return lista.concat(virt.filter(v=>{const r=reais.find(i=>!usado.has(i)&&(Math.abs(i.valor-v.valor)<0.02||(i.parc?i.parc.p===v.j&&i.parc.n===v.N:v.N===1)));if(!r)return true;usado.add(r);r.inf=v.inf;return false}))}
 function carryItem(key){const pk=addM(key,-1);if(pk<'2026-01')return [];if(today<key+'-01')return [];
  const L=Math.round(saldo(pk)*100)/100;return L>0?[{id:'c'+pk,nome:'Saldo disponível de '+MN[+pk.slice(5)-1],valor:L,cartao:false,dia:'d5',data:dateOf(key,1),tipo:'r',auto:true}]:[]}
 function markS(key){if(typeof dirty!=='undefined')dirty.snaps.add(key)}
@@ -386,14 +390,14 @@ function mes(key){const pre=semModelo(key),live=!pre&&key>openKey();
  if(!pre&&!live&&(!sg||!sg.fixos)){snaps[key]=Object.assign(mkSnap(),sg&&sg.adj?{adj:sg.adj}:{});sg=snaps[key];if(key===openKey())markS(key)}
  const sn=pre?{adiant:0,liq:0,fixos:[]}:live?mkSnap():sg,A=sg&&sg.adj;
  const L0=A?A.liq:sn.liq,AD0=A?A.adiant:sn.adiant,
- it0=[...sn.fixos.map(f=>({...f,data:f.cartao&&f.dv>=cfg.cartao.fech?dateOf(addM(key,-1),f.dv):dateOf(key,f.dv)})),...(extras[key]||[]),...carryItem(key),...pfVirt(key)],
+ it0=pfJunta([...sn.fixos.map(f=>({...f,data:f.cartao&&f.dv>=cfg.cartao.fech?dateOf(addM(key,-1),f.dv):dateOf(key,f.dv)})),...(extras[key]||[]),...carryItem(key)],pfVirt(key)),
  r5=L0+it0.filter(i=>i.tipo==='r'&&!i.sal&&i.dia==='d5').reduce((a,i)=>a+i.valor,0)-it0.filter(i=>i.tipo!=='r'&&!i.pf&&i.dia==='d5').reduce((a,i)=>a+i.valor,0)-cxNet(key,'d5')-pfAj(key,it0.filter(i=>i.cartao&&i.tipo!=='r').reduce((a,i)=>a+i.valor,0)),
  xv=Math.round(r5*100)/100,
  xf=(today>=key+'-20'&&xv>0)?[{id:'x'+key,nome:'Saldo disponível do 5º dia útil',valor:xv,cartao:false,dia:'d20',data:dateOf(key,20),tipo:'r',auto:true,xf:true}]:[];
  return {adiant:AD0,liq:L0,adj:!!A,live,snap:sn,itens:[...it0,...xf]}}
 function shift(d){let[y,m]=k.split('-').map(Number);m+=d;if(m>12){m=1;y++}if(m<1){m=12;y--}const nk=y+'-'+String(m).padStart(2,'0');if(nk<'2026-01')return;k=nk;render()}
 function row(i,mode){if(i.pfRec)return `<div class="row rec" onclick="openItem('mes',${i.id})"><div class="ic">${ARU18}</div><div class="n"><div>Pagamento recebido</div><small>Fatura paga · ${fmtD(i.data)}</small></div><span class="tcol">Pagamento</span><span class="dcol">${fmtD(i.data)}</span><b class="in">− ${R(i.valor)}</b></div>`;
- const dt=mode==='cfg'?'dia '+i.dv:fmtD(i.data),rc=i.tipo==='r',tl=(rc?'Receita':i.cartao?'Cartão':'Pix/Débito')+(mode==='cfg'?'':i.auto||i.pfa?' · automática':i.fixo?' · fixo':' · avulso'),tc=rc?'g':i.cartao?'c':'';
+ const dt=mode==='cfg'?'dia '+i.dv:fmtD(i.data),rc=i.tipo==='r',tl=(rc?'Receita':i.cartao?'Cartão':'Pix/Débito')+(mode==='cfg'?'':i.inf?' · '+i.inf:i.auto||i.pfa?' · automática':i.fixo?' · fixo':' · avulso'),tc=rc?'g':i.cartao?'c':'';
  return `<div class="row ${rc?'rec':i.cartao?'cc':'dsp'}" onclick="${i.auto?"toast('Saldo calculado automaticamente')":"openItem('"+mode+"',"+(i.vp?i.pfId:i.id)+")"}"><div class="ic">${rc?ARU18:i.cartao?CARD:ARD18}</div>
 <div class="n"><div>${i.nome}${i.parc?` <span class="pc">${i.parc.p}/${i.parc.n}</span>`:''}</div><small class="${tc}">${tl} · ${dt}${catRot(i)}</small></div>${mode==='mes'?`<span class="tcol ${tc}" title="${esc([tl,catNome(i.cat),...tagNomes(i).map(n=>'#'+n)].filter(Boolean).join(' · '))}">${tl}${catRot(i)}</span><span class="dcol">${dt}</span>`:''}<b class="${rc||i.valor<0?'in':'dn'}">${rc?'+':'−'} ${R(Math.abs(i.valor))}</b></div>`}
 function fitK(){document.querySelectorAll('.kpis .kpi:not(.lim) b').forEach(b=>{b.style.fontSize='';if(innerWidth>=900)return;let f=parseFloat(getComputedStyle(b).fontSize);while(b.scrollWidth>b.clientWidth+1&&f>8){f-=.5;b.style.fontSize=f+'px'}})}
@@ -693,6 +697,7 @@ async function impLoad(){try{const [a,b]=await Promise.all([impAPI.listar(),impA
 function impSug(t){const tx=(t.descricao+' '+(t.comercio||'')).toLowerCase(),card=t.conta_tipo==='CREDIT',sai=t.movimento==='saida';
  if(card&&sai&&impParc(t)){const ex=impParcSis(t).ps,ps=t.grpP||[+t.parcela];
   return ps.every(p=>ex.has(p))?{tp:'ign',why:'parcela de compra já lançada'}:{tp:'c'}}
+ if(card&&!sai&&/parcelamento d[ea] fatura/.test(tx))return {tp:'ign',why:'aviso do valor parcelado; a parcela vem em outro lançamento'};
  if(card)return sai?{tp:'c'}:{tp:'ign',why:'pagamento ou estorno do cartão'};
  if(sai){if(/fatura/.test(tx))return {tp:'pf'};if(/caixinha|rdb|aplica/.test(tx))return {tp:'xg'};return {tp:'d'}}
  if(/caixinha|rdb|resgate/.test(tx))return {tp:'xr'};
@@ -1199,6 +1204,7 @@ function pfForm(it){const k0=it.pf||impFatKey(it.data);
  <div id="pf_box"><label>Fatura</label><select id="i_pfk" onchange="pfCalc();upd()">${[addM(k0,-1),k0,addM(k0,1)].map(x=>`<option value="${x}" ${x===k0?'selected':''}>${lbl(x)} · vence ${fmtS(inv(x).due)}</option>`).join('')}</select>
  <label class="chk" style="color:var(--tx);font-size:14px"><input id="i_pfp" type="checkbox" ${it.pfp?'checked':''} onchange="pfCalc();upd()"><span>Parcelamento de fatura</span></label>
  <div class="g2" id="pf_par"><div><label>Valor parcelado</label><input id="i_pfv" ${MY} value="${it.pfp?fm(it.pfp):''}" oninput="mk(this);pfCalc();upd()"></div><div><label>Quantas vezes</label><input id="i_pfn" ${DG} value="${it.pfn||2}" oninput="dg(this,2);upd()"></div></div>
+ <div id="pf_jw"><label>Valor da parcela com juros (opcional)</label><input id="i_pfj" ${MY} value="${it.pfj?fm(it.pfj):''}" oninput="mk(this);upd()"></div>
  <div class="hint" id="pf_h"></div></div></div>`}
 /* total da fatura antes de qualquer parcelamento deste pagamento */
 const pfBruto=(f,id)=>mes(f).itens.filter(i=>i.cartao&&i.tipo!=='r'&&!(i.vp&&i.pfId===id&&i.valor<0)).reduce((a,i)=>a+i.valor,0);
@@ -1209,15 +1215,16 @@ function pfCalc(){const el=$('i_v'),f=$('i_pfk').value,v=$('i_pf').checked&&$('i
  else if(ctx.v0!==undefined){el.value=ctx.v0;ctx.v0=undefined}}
 function pfUI(){const c=$('i_pf');if(!c)return;const r=$('i_t').value==='r',on=c.checked&&!r;$('w_pf').style.display=r?'none':'';$('pf_box').style.display=on?'':'none';
  ['w_c','w_p'].forEach(x=>{const e=$(x);if(e)e.style.display=on||(x==='w_p'&&r)?'none':''});if(!on)return;$('i_c').checked=false;
- const p=$('i_pfp').checked,b=pfBruto($('i_pfk').value,ctx.id),v=p?pn($('i_pfv')):0,n=+$('i_pfn').value;$('pf_par').style.display=p?'':'none';
- $('pf_h').textContent='Total da fatura: '+R(b)+(v?' − '+R(v)+' = '+R(b-v)+(n?'. Nas próximas faturas: '+n+'x de '+R(v/n):''):'')}
+ const p=$('i_pfp').checked,b=pfBruto($('i_pfk').value,ctx.id),v=p?pn($('i_pfv')):0,n=+$('i_pfn').value;$('pf_par').style.display=$('pf_jw').style.display=p?'':'none';const j=p?pn($('i_pfj')):0;
+ $('pf_h').textContent='Total da fatura: '+R(b)+(v?' − '+R(v)+' = '+R(b-v)+(n?'. Nas próximas faturas: '+n+'x de '+R(j||v/n)+(j?' (total '+R(j*n)+', juros '+R(j*n-v)+')':''):''):'')}
 function saveItem(){const n=$('i_n').value.trim(),v=pn($('i_v')),dt=$('i_dt').value;if(!n||!v){toast('Preencha nome e valor');return}if(!dt){toast('Informe a data');return}
  const TP=$('i_t').value,sl=$('i_sl'),SL=!ctx.fx&&TP==='r'&&sl?(sl.checked?'liq':$('i_sa').checked?'adiant':''):'',
   o={nome:SL?salNome(SL):n,valor:v,cartao:TP==='r'?false:$('i_c').checked,dia:SL?(SL==='liq'?'d5':'d20'):$('i_d').value,tipo:TP==='r'?'r':undefined,sal:SL||undefined,...catLer()},it=ctx.it,oldPf=it.pf;
  if(!ctx.fx){const on=TP!=='r'&&$('i_pf')&&$('i_pf').checked,p=on&&$('i_pfp').checked,f=on?$('i_pfk').value:undefined,pv=p?pn($('i_pfv')):0,pc=p?Math.min(48,+$('i_pfn').value||0):0;
+  const pj=p?pn($('i_pfj')):0;if(pj&&pj*pc<pv-0.05){toast('A parcela com juros está menor que o valor parcelado');return}
   if(p){const b=pfBruto(f,ctx.id);if(!pv||!pc){toast('Informe o valor parcelado e em quantas vezes');return}if(b>0&&pv>b+0.001){toast('Valor parcelado maior que a fatura ('+R(b)+')');return}}
   if(on&&pfAll().some(e=>e.id!==ctx.id&&e.pf===f&&Math.round(e.valor*100)===Math.round(v*100))){toast('Este pagamento já foi lançado nesta fatura');return}
-  Object.assign(o,{pf:f,pfp:pv||undefined,pfn:pc||undefined,pfa:undefined});if(on)o.cartao=false}
+  Object.assign(o,{pf:f,pfp:pv||undefined,pfn:pc||undefined,pfj:pj||undefined,pfa:undefined});if(on)o.cartao=false}
  if(ctx.fx){o.dv=Math.min(31,Math.max(1,+dt));if(ctx.id)Object.assign(it,o);else ctx.list.push({id:++uid,...o});if(ctx.mode==='mes')dirty.snaps.add(k)}
  else{o.data=dt;
   if(!ctx.id){const p=$('i_p'),N=p&&p.checked&&TP!=='r'?Math.max(2,Math.min(48,+$('i_pn').value||2)):1,base=SL?impSalAlvo(dt,SL).key:billKey(dt,o.cartao),
@@ -1263,7 +1270,7 @@ const API={
   const pr=await SB().from('lancamentos').select('categoria_id,tags,observacao').limit(1);temCols=!(pr.error&&(pr.error.code==='42703'||/categoria_id|observacao|tags/.test(pr.error.message||'')));
   const [c,ms,ls,xs]=await Promise.all([SB().from('config').select('dados').maybeSingle().then(ok_),todos_('meses','mes,dados','mes'),todos_('lancamentos','*','id',1),todos_('caixinha','*','id',1)]);
   const snaps={},extras={};ms.forEach(r=>snaps[r.mes]=r.dados);
-  ls.forEach(r=>{const it={id:+r.id,nome:r.nome,valor:+r.valor,cartao:!!r.cartao,dia:r.dia,data:r.data||''};if(r.tipo==='r')it.tipo='r';if(r.categoria_id)it.cat=+r.categoria_id;if(Array.isArray(r.tags))it.tags=r.tags.map(Number);if(r.observacao)it.obs=r.observacao;if(/^sal:/.test(r.grupo||''))it.sal=r.grupo.slice(4);if(/^pf:/.test(r.grupo||'')){const g=r.grupo.split(':');it.pf=g[1];if(+g[2]){it.pfp=+g[2];it.pfn=+g[3]}if(g[4])it.pfa=true}
+  ls.forEach(r=>{const it={id:+r.id,nome:r.nome,valor:+r.valor,cartao:!!r.cartao,dia:r.dia,data:r.data||''};if(r.tipo==='r')it.tipo='r';if(r.categoria_id)it.cat=+r.categoria_id;if(Array.isArray(r.tags))it.tags=r.tags.map(Number);if(r.observacao)it.obs=r.observacao;if(/^sal:/.test(r.grupo||''))it.sal=r.grupo.slice(4);if(/^pf:/.test(r.grupo||'')){const g=r.grupo.split(':');it.pf=g[1];if(+g[2]){it.pfp=+g[2];it.pfn=+g[3]}if(g[4])it.pfa=true;if(+g[5])it.pfj=+g[5]}
    if(r.parcela&&r.total_parcelas){it.parc={p:r.parcela,n:r.total_parcelas};it.gid=r.grupo||''}(extras[r.mes]=extras[r.mes]||[]).push(it)});
   return {cfg:c?c.dados:null,snaps,extras,cx:xs.map(r=>({id:+r.id,data:r.data||'',tipo:r.tipo,valor:+r.valor,nome:r.nome||'',dia:r.dia||'d5'}))}},
  /* grava primeiro e só depois remove o que saiu — assim uma falha no meio não apaga dados */
@@ -1272,7 +1279,7 @@ const API={
   if(p.snaps)ok_(await db.from('meses').upsert(Object.keys(p.snaps).map(m=>({user_id:u,mes:m,dados:p.snaps[m]})),{onConflict:'user_id,mes'}));
   if(p.ext){const ks=Object.keys(p.ext),rows=[];
    ks.forEach(m=>(p.ext[m]||[]).forEach(it=>rows.push({user_id:u,id:it.id,mes:m,nome:it.nome,valor:it.valor,cartao:!!it.cartao,dia:it.dia||'d5',data:it.data||null,
-    parcela:it.parc?it.parc.p:null,total_parcelas:it.parc?it.parc.n:null,grupo:it.pf?['pf',it.pf,it.pfp||0,it.pfn||0,it.pfa?'a':''].join(':'):it.sal?'sal:'+it.sal:(it.gid||null),tipo:it.tipo==='r'?'r':null,excluido_em:null,...(temCols?{categoria_id:it.cat||null,tags:it.tags&&it.tags.length?it.tags:null,observacao:it.obs||null}:{})})));
+    parcela:it.parc?it.parc.p:null,total_parcelas:it.parc?it.parc.n:null,grupo:it.pf?['pf',it.pf,it.pfp||0,it.pfn||0,it.pfa?'a':'',it.pfj||0].join(':'):it.sal?'sal:'+it.sal:(it.gid||null),tipo:it.tipo==='r'?'r':null,excluido_em:null,...(temCols?{categoria_id:it.cat||null,tags:it.tags&&it.tags.length?it.tags:null,observacao:it.obs||null}:{})})));
    if(rows.length)ok_(await db.from('lancamentos').upsert(rows,{onConflict:'user_id,id'}));
    let d=excluir_('lancamentos',u).in('mes',ks);if(rows.length)d=d.not('id','in','('+rows.map(r=>r.id).join(',')+')');ok_(await d)}
   if(p.cx){const rows=p.cx.map(x=>({user_id:u,id:x.id,data:x.data||null,tipo:x.tipo,valor:x.valor,nome:x.nome||'',dia:x.dia||'d5',excluido_em:null}));
